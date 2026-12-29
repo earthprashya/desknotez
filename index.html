@@ -1,0 +1,3216 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DeskNote — โต๊ะทำงาน</title>
+  <style>
+    /* =========================================================
+       1. BASE RESET & SAFE INTERACTION RULES
+       ========================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #1b140f;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Thonburi", "Sukhumvit Set", "Noto Sans Thai", "Segoe UI", sans-serif;
+      overscroll-behavior: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    input, textarea, select, [contenteditable] {
+      font-family: inherit;
+      font-size: 16px !important;
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      -webkit-touch-callout: default !important;
+      touch-action: auto !important;
+      pointer-events: auto !important;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================================
+       2. LOCKED STATIC WOODEN DESK
+       ========================================================= */
+    #desk-viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #9e7b56;
+      background-image:
+        radial-gradient(ellipse 110% 90% at 50% 42%, rgba(255, 240, 214, 0.14) 0%, rgba(0, 0, 0, 0.08) 65%, rgba(0, 0, 0, 0.34) 100%),
+        linear-gradient(180deg, #a88660 0%, #9b7854 50%, #8f6d4a 100%);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      box-shadow: inset 0 0 0 6px rgba(20, 13, 8, 0.32), inset 0 0 42px rgba(0, 0, 0, 0.28);
+      touch-action: none;
+      z-index: 1;
+    }
+
+    #papers-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       3. TOP TOOLBAR (ALWAYS VISIBLE, CRISP, NEVER CLIPPED)
+       ========================================================= */
+    #top-toolbar {
+      position: fixed;
+      top: max(calc(env(safe-area-inset-top, 0px) + 46px), 52px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 500;
+      display: flex;
+      visibility: visible;
+      opacity: 1;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      max-width: calc(100vw - 260px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(20, 18, 16, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+    #top-toolbar::-webkit-scrollbar { display: none; }
+
+    .tb-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f4f4f5;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.14s ease, transform 0.08s ease;
+    }
+    .tb-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .tb-btn:active { transform: scale(0.96); }
+    .tb-btn.desk-pill {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fde68a;
+    }
+    .tb-btn.primary {
+      background: #f59e0b;
+      border-color: #f59e0b;
+      color: #18181b;
+    }
+    .desk-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fbbf24;
+      flex-shrink: 0;
+    }
+    .tb-divider {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+      margin: 0 2px;
+    }
+
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .zoom-btn {
+      height: 28px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: #a1a1aa;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .zoom-btn.active {
+      background: #f59e0b;
+      color: #18181b;
+      font-weight: 700;
+    }
+
+    /* =========================================================
+       4. TOP-LEFT A4 PAPER STACK
+       ========================================================= */
+    #paper-stack {
+      position: fixed;
+      top: max(calc(env(safe-area-inset-top, 0px) + 46px), 52px);
+      left: 20px;
+      z-index: 400;
+      width: 82px;
+      height: 114px;
+      border: none;
+      background: transparent;
+      padding: 0;
+      touch-action: none;
+    }
+    .stack-sheet {
+      position: absolute;
+      inset: 0;
+      background: #fdfbf7;
+      border: 1px solid rgba(60, 42, 24, 0.24);
+      border-radius: 3px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.26);
+      pointer-events: none;
+    }
+    .stack-sheet.s1 { transform: translate(-4px, 5px) rotate(-2.5deg); background: #f2ede3; }
+    .stack-sheet.s2 { transform: translate(3px, 2px) rotate(1.5deg); background: #f8f4ec; }
+    .stack-sheet.s3 {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    #paper-stack:hover .stack-sheet.s3 {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.36);
+    }
+    #paper-stack:active .stack-sheet.s3 {
+      transform: translateY(-1px) scale(0.96);
+    }
+    .stack-plus {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #efe6d5;
+      border: 1px solid rgba(120, 88, 52, 0.3);
+      color: #5a3e24;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .stack-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #4a3522;
+      line-height: 1.2;
+    }
+
+    /* =========================================================
+       5. TOP-RIGHT STATIC 4-BOOK STANDING FOLDER RACK
+       ========================================================= */
+    #folder-rack {
+      position: fixed;
+      top: max(calc(env(safe-area-inset-top, 0px) + 46px), 52px);
+      right: 20px;
+      z-index: 400;
+      width: 86px;
+      height: 98px;
+      padding: 6px 8px 8px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(44, 30, 19, 0.92) 0%, rgba(28, 19, 12, 0.96) 100%);
+      border: 1px solid rgba(255, 232, 200, 0.16);
+      border-bottom: 4px solid #1c120b;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4), inset 0 2px 8px rgba(0, 0, 0, 0.46);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    #folder-rack:hover { transform: translateY(-3px); }
+    #folder-rack:active { transform: scale(0.96); }
+    #folder-rack.drop-target {
+      transform: translateY(-4px) scale(1.06);
+      border-color: #fbbf24;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.72), 0 0 24px rgba(251, 191, 36, 0.52);
+    }
+    .static-spine {
+      width: 15px;
+      border-radius: 3px 3px 1px 1px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 2px 0 3px rgba(255, 255, 255, 0.14), inset -2px 0 4px rgba(0, 0, 0, 0.34);
+      position: relative;
+      pointer-events: none;
+    }
+    .static-spine::before {
+      content: "";
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      top: 10px;
+      height: 12px;
+      border-radius: 1px;
+      background: rgba(255, 248, 232, 0.22);
+    }
+    .static-spine.b1 { height: 76px; background: linear-gradient(90deg, #a6623d 0%, #8f502f 75%, #6d3c22 100%); }
+    .static-spine.b2 { height: 80px; background: linear-gradient(90deg, #62786a 0%, #4e6155 75%, #38473e 100%); }
+    .static-spine.b3 { height: 74px; background: linear-gradient(90deg, #56667c 0%, #425064 75%, #2f3a49 100%); }
+    .static-spine.b4 { height: 78px; background: linear-gradient(90deg, #8b7b6b 0%, #746658 75%, #564b40 100%); }
+
+    @media (max-width: 860px) {
+      #top-toolbar {
+        top: max(calc(env(safe-area-inset-top, 0px) + 158px), 166px);
+        max-width: calc(100vw - 24px);
+      }
+      #paper-stack { width: 72px; height: 100px; left: 12px; }
+      #folder-rack { width: 76px; height: 86px; right: 12px; }
+      .static-spine { width: 13px; }
+      .static-spine.b1 { height: 64px; }
+      .static-spine.b2 { height: 68px; }
+      .static-spine.b3 { height: 62px; }
+      .static-spine.b4 { height: 66px; }
+    }
+
+    /* =========================================================
+       6. PURE BLANK A4 PAPER SHEETS (96×136px, 1:1.414)
+       ========================================================= */
+    .paper-sheet {
+      position: absolute;
+      width: 96px;
+      height: 136px;
+      background-color: #fdfbf7 !important;
+      border-radius: 3px;
+      border: 1px solid rgba(60, 42, 24, 0.24);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32), 0 2px 4px rgba(0, 0, 0, 0.18);
+      transform-origin: center center;
+      cursor: grab;
+      overflow: hidden;
+      pointer-events: auto;
+      touch-action: none;
+      will-change: transform, left, top, width, height;
+      transition:
+        left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.16s ease;
+    }
+    .paper-sheet.pivoting {
+      cursor: grabbing;
+      transition: box-shadow 0.14s ease;
+      box-shadow: 0 20px 36px rgba(0, 0, 0, 0.48), 0 6px 14px rgba(0, 0, 0, 0.26);
+    }
+    .paper-sheet.selected {
+      box-shadow: 0 0 0 2.5px #fbbf24, 0 12px 24px rgba(0, 0, 0, 0.42);
+    }
+    .paper-sheet.pulse-highlight {
+      animation: sheetPulse 0.85s ease-in-out 3;
+    }
+    @keyframes sheetPulse {
+      0%, 100% { box-shadow: 0 0 0 2px #fbbf24, 0 0 0 0 rgba(251, 191, 36, 0.75); }
+      50% { box-shadow: 0 0 0 3px #fbbf24, 0 0 26px 10px rgba(251, 191, 36, 0.55); }
+    }
+    .paper-sheet.dog-ear::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 18px;
+      height: 18px;
+      background: linear-gradient(225deg, #4b3829 0%, #4b3829 46%, #e7decb 50%, #fdfbf7 100%);
+      box-shadow: -2px 2px 4px rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+    }
+    .paper-sheet canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+    .paper-sheet.crumpling {
+      pointer-events: none !important;
+      transition: transform 0.34s cubic-bezier(0.55, 0.055, 0.675, 0.19), left 0.34s ease-in, top 0.34s ease-in, opacity 0.34s ease-in, border-radius 0.34s ease !important;
+      border-radius: 50% !important;
+      opacity: 0.12 !important;
+    }
+
+    /* =========================================================
+       7. FLOATING BOTTOM SELECTION ACTION BAR
+       ========================================================= */
+    #sheet-action-bar {
+      position: fixed;
+      bottom: max(calc(env(safe-area-inset-bottom, 0px) + 18px), 20px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 450;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(20, 18, 16, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+    }
+
+    /* =========================================================
+       8. BOTTOM-RIGHT SLEEK SIDE-VIEW WASTEBASKET SVG
+       ========================================================= */
+    #trash-bin {
+      position: fixed;
+      right: 22px;
+      bottom: max(calc(env(safe-area-inset-bottom, 0px) + 18px), 20px);
+      z-index: 400;
+      width: 64px;
+      height: 76px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    #trash-bin:hover {
+      transform: translateY(-2px) scale(1.05);
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.42));
+    }
+    #trash-bin.drop-target {
+      transform: translateY(-4px) scale(1.15);
+      filter: drop-shadow(0 0 14px rgba(248, 113, 113, 0.85));
+    }
+    #trash-bin svg { width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    #trash-badge {
+      position: absolute;
+      top: 0;
+      right: -2px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #dc2626;
+      color: #fff;
+      border: 2px solid #18181b;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       9. FOCUS WRITE MODE (STUDIO 3-LAYER HIGH-DPR CANVAS)
+       ========================================================= */
+    #focus-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 700;
+      background: #14100c;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(calc(env(safe-area-inset-top, 0px) + 12px), 16px) 16px max(calc(env(safe-area-inset-bottom, 0px) + 12px), 14px);
+      gap: 10px;
+    }
+    #focus-topbar, #focus-palette {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(24, 24, 27, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+    #focus-palette { justify-content: center; flex-direction: column; gap: 8px; }
+    .palette-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    #focus-canvas-wrap {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+    #focus-sheet-frame {
+      position: relative;
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      aspect-ratio: 1 / 1.414;
+      background: #fdfbf7;
+      border-radius: 6px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+    #focus-bg-canvas, #focus-committed-canvas, #focus-live-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #focus-bg-canvas { z-index: 1; pointer-events: none; }
+    #focus-committed-canvas { z-index: 2; pointer-events: none; }
+    #focus-live-canvas { z-index: 3; touch-action: none; cursor: crosshair; }
+
+    .tool-chip {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #27272a;
+      color: #e4e4e7;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .tool-chip.active { background: #f59e0b; border-color: #f59e0b; color: #18181b; }
+    .color-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+    }
+    .color-swatch.active {
+      transform: scale(1.16);
+      border-color: #fbbf24;
+      box-shadow: 0 0 0 2px #18181b, 0 0 0 4px #fbbf24;
+    }
+    #focus-size-slider { width: 84px; accent-color: #f59e0b; cursor: pointer; }
+
+    /* =========================================================
+       10. MODALS (KEYBOARD-FRIENDLY TOP ALIGNMENT)
+       ========================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 800;
+      background: rgba(8, 8, 10, 0.78);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: max(60px, 8vh) 18px 180px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 720px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      background: #18181b;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .modal-card.narrow { max-width: 450px; }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: #1f1f23;
+    }
+    .modal-title { font-size: 16px; font-weight: 700; color: #f4f4f5; margin: 0; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; touch-action: pan-y; }
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      background: #1f1f23;
+      flex-wrap: wrap;
+    }
+
+    .ui-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #27272a;
+      color: #f4f4f5;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .ui-btn:hover { background: #3f3f46; }
+    .ui-btn:active { transform: scale(0.97); }
+    .ui-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .ui-btn.amber { background: #f59e0b; border-color: #f59e0b; color: #18181b; }
+    .ui-btn.amber:hover { background: #fbbf24; }
+    .ui-btn.danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.42); color: #fca5a5; }
+    .ui-btn.ghost { background: transparent; border-color: transparent; color: #a1a1aa; }
+    .ui-btn.ghost:hover { background: rgba(255, 255, 255, 0.08); color: #f4f4f5; }
+
+    .ui-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: #09090b;
+      color: #f4f4f5;
+      outline: none;
+    }
+    .ui-input:focus { border-color: #f59e0b; }
+
+    .wood-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .wood-chip {
+      height: 38px;
+      padding: 0 8px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: #27272a;
+      color: #e4e4e7;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .wood-chip.active { border-color: #fbbf24; background: rgba(245, 158, 11, 0.18); color: #fde68a; }
+    .wood-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.35); }
+
+    .folder-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .folder-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #27272a;
+      color: #d4d4d8;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .folder-tab.active { border-color: #fbbf24; background: rgba(245, 158, 11, 0.18); color: #fde68a; }
+    .folder-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    .color-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .fcolor-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      padding: 0;
+    }
+    .fcolor-dot.active { border-color: #fbbf24; transform: scale(1.16); }
+
+    .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 12px; }
+    .preview-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      background: #27272a;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+    }
+    .mini-a4 {
+      width: 100%;
+      aspect-ratio: 1 / 1.414;
+      background: #fdfbf7;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+    }
+    .mini-a4 canvas { width: 100%; height: 100%; display: block; }
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: #27272a;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* =========================================================
+       11. ENLARGED 6-DIGIT PIN LOCK OVERLAY
+       ========================================================= */
+    #pin-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #09090b;
+      padding: 24px;
+      pointer-events: auto;
+    }
+    .pin-container {
+      width: 100%;
+      max-width: 390px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .pin-lock-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    #pin-heading { font-size: 24px; font-weight: 700; color: #fafafa; margin: 0 0 6px; text-align: center; }
+    #pin-subtitle { font-size: 14px; color: #a1a1aa; margin: 0 0 22px; text-align: center; min-height: 20px; }
+    #pin-dots { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 12px; }
+    .pin-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      background: transparent;
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .pin-dot.filled {
+      background: #fbbf24;
+      border-color: #fbbf24;
+      transform: scale(1.12);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.72);
+    }
+    #pin-error { min-height: 22px; font-size: 13px; font-weight: 600; color: #f87171; text-align: center; margin-bottom: 14px; }
+    .pin-shake { animation: pinShake 0.36s ease; }
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-12px); }
+      40% { transform: translateX(12px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+    #pin-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      width: 100%;
+      max-width: 340px;
+      pointer-events: auto !important;
+    }
+    .pin-key {
+      min-width: clamp(72px, 12vw, 96px);
+      height: clamp(60px, 9.5vh, 76px);
+      border-radius: 20px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fafafa;
+      font-size: 32px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background 0.1s ease;
+    }
+    .pin-key:hover { background: rgba(255, 255, 255, 0.14); }
+    .pin-key:active, .pin-key.is-pressed {
+      transform: scale(0.93);
+      background: rgba(251, 191, 36, 0.3);
+      border-color: rgba(251, 191, 36, 0.55);
+    }
+    .pin-key.action { font-size: 20px; color: #d4d4d8; background: rgba(255, 255, 255, 0.04); }
+
+    .pin-footer-links { margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .inline-confirm {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fecaca;
+      font-size: 12px;
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 100100;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(20, 18, 16, 0.96);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fef3c7;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- 1. LOCKED STATIC WOODEN DESK -->
+  <div id="desk-viewport">
+    <div id="papers-layer"></div>
+  </div>
+
+  <!-- 2. TOP TOOLBAR -->
+  <header id="top-toolbar" role="toolbar" aria-label="แถบเครื่องมือโต๊ะทำงาน">
+    <button type="button" id="btn-desk-switcher" class="tb-btn desk-pill">
+      <span class="desk-dot"></span>
+      <span id="current-desk-label">โต๊ะ 1</span>
+      <span style="font-size:10px;opacity:0.8;">▾</span>
+    </button>
+
+    <div class="tb-divider"></div>
+
+    <div class="zoom-group" role="group" aria-label="ระยะซูมโต๊ะ">
+      <button type="button" class="zoom-btn" data-zoom="out">ซูมออก</button>
+      <button type="button" class="zoom-btn active" data-zoom="mid">ปานกลาง</button>
+      <button type="button" class="zoom-btn" data-zoom="in">ซูมเข้า</button>
+    </div>
+
+    <div class="tb-divider"></div>
+
+    <button type="button" id="btn-search" class="tb-btn">ค้นหา</button>
+    <button type="button" id="btn-settings" class="tb-btn">ตั้งค่า</button>
+    <button type="button" id="btn-lock" class="tb-btn">ล็อก</button>
+  </header>
+
+  <!-- 3. TOP-LEFT A4 PAPER STACK -->
+  <button type="button" id="paper-stack" aria-label="กองกระดาษ A4 แตะหรือลากเพื่อหยิบแผ่นใหม่">
+    <div class="stack-sheet s1"></div>
+    <div class="stack-sheet s2"></div>
+    <div class="stack-sheet s3">
+      <div class="stack-plus">+</div>
+      <div class="stack-label">กระดาษ A4</div>
+    </div>
+  </button>
+
+  <!-- 4. TOP-RIGHT STATIC 4-BOOK STANDING FOLDER RACK (ZERO LABELS/COUNTS) -->
+  <div id="folder-rack" role="button" tabindex="0" aria-label="แฟ้มเอกสาร">
+    <div class="static-spine b1"></div>
+    <div class="static-spine b2"></div>
+    <div class="static-spine b3"></div>
+    <div class="static-spine b4"></div>
+  </div>
+
+  <!-- 5. FLOATING SELECTION BAR -->
+  <div id="sheet-action-bar" class="hidden">
+    <button type="button" id="act-write" class="tb-btn primary">เขียน / แก้ไข</button>
+    <button type="button" id="act-dogear" class="tb-btn">พับมุม</button>
+    <button type="button" id="act-folder" class="tb-btn">ใส่แฟ้ม</button>
+    <button type="button" id="act-trash" class="tb-btn" style="color:#fca5a5;">ขยำทิ้ง</button>
+  </div>
+
+  <!-- 6. BOTTOM-RIGHT SLEEK SIDE-VIEW WASTEBASKET SVG -->
+  <button type="button" id="trash-bin" aria-label="ถังขยะ กระดาษที่ถูกขยำทิ้ง">
+    <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="32" cy="70" rx="22" ry="4.5" fill="rgba(0,0,0,0.42)" />
+      <g>
+        <path id="peek-1" class="hidden" d="M18 19 C17 13, 23 10, 27 13 C31 11, 35 15, 33 20 Z" fill="#f5efe2" stroke="rgba(90,72,52,0.35)" stroke-width="0.9" />
+        <path id="peek-2" class="hidden" d="M29 18 C30 10, 38 8, 42 13 C46 12, 49 16, 46 20 Z" fill="#fdfbf7" stroke="rgba(90,72,52,0.35)" stroke-width="0.9" />
+        <path id="peek-3" class="hidden" d="M23 15 C24 8, 31 6, 35 10 C38 8, 41 12, 38 16 Z" fill="#ece5d6" stroke="rgba(90,72,52,0.35)" stroke-width="0.9" />
+      </g>
+      <path d="M11 18 L17.5 67.5 C18 69.5 23 71 32 71 C41 71 46 69.5 46.5 67.5 L53 18 Z" fill="url(#binBodyGrad)" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+      <g stroke="rgba(255,255,255,0.12)" stroke-width="1">
+        <line x1="20" y1="21" x2="22.5" y2="68" />
+        <line x1="26" y1="21.5" x2="27.2" y2="69" />
+        <line x1="32" y1="22" x2="32" y2="69.5" />
+        <line x1="38" y1="21.5" x2="36.8" y2="69" />
+        <line x1="44" y1="21" x2="41.5" y2="68" />
+      </g>
+      <path d="M13 33 Q32 36 51 33" stroke="rgba(0,0,0,0.22)" stroke-width="1" fill="none" />
+      <path d="M15 50 Q32 53 49 50" stroke="rgba(0,0,0,0.22)" stroke-width="1" fill="none" />
+      <ellipse cx="32" cy="18" rx="21" ry="4.5" fill="#18181b" stroke="rgba(255,255,255,0.3)" stroke-width="1.4" />
+      <ellipse cx="32" cy="18" rx="18" ry="2.8" fill="rgba(0,0,0,0.65)" />
+      <defs>
+        <linearGradient id="binBodyGrad" x1="11" y1="44" x2="53" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#3f3f46" />
+          <stop offset="28%" stop-color="#52525b" />
+          <stop offset="68%" stop-color="#34343a" />
+          <stop offset="100%" stop-color="#27272a" />
+        </linearGradient>
+      </defs>
+    </svg>
+    <span id="trash-badge" class="hidden">0</span>
+  </button>
+
+  <!-- 7. FOCUS WRITE MODE -->
+  <div id="focus-overlay" class="hidden">
+    <div id="focus-topbar">
+      <input type="text" id="focus-hidden-name" class="ui-input" enterkeyhint="done" autocomplete="off" style="flex:1;min-width:160px;" placeholder="ตั้งชื่อกระดาษ (ซ่อนไว้สำหรับค้นหา)..." />
+      <button type="button" id="focus-dogear" class="ui-btn">พับมุม</button>
+      <button type="button" id="focus-folder" class="ui-btn">ใส่แฟ้ม</button>
+      <button type="button" id="focus-trash" class="ui-btn danger">ขยำทิ้ง</button>
+      <button type="button" id="focus-done" class="ui-btn amber">กลับไปที่โต๊ะ</button>
+    </div>
+
+    <div id="focus-canvas-wrap">
+      <div id="focus-sheet-frame">
+        <canvas id="focus-bg-canvas"></canvas>
+        <canvas id="focus-committed-canvas"></canvas>
+        <canvas id="focus-live-canvas"></canvas>
+      </div>
+    </div>
+
+    <div id="focus-palette">
+      <div class="palette-row">
+        <button type="button" class="tool-chip active" data-tool="pen">ปากกา</button>
+        <button type="button" class="tool-chip" data-tool="highlighter">เน้นข้อความ</button>
+        <button type="button" class="tool-chip" data-tool="eraser">ยางลบ</button>
+        <div class="tb-divider"></div>
+        <button type="button" class="color-swatch active" data-color="#18181b" style="background:#18181b;" aria-label="ดำ"></button>
+        <button type="button" class="color-swatch" data-color="#1e3a8a" style="background:#1e3a8a;" aria-label="น้ำเงิน"></button>
+        <button type="button" class="color-swatch" data-color="#9f1239" style="background:#9f1239;" aria-label="แดง"></button>
+        <button type="button" class="color-swatch" data-color="#14532d" style="background:#14532d;" aria-label="เขียว"></button>
+        <button type="button" class="color-swatch" data-color="#b45309" style="background:#b45309;" aria-label="อำพัน"></button>
+        <button type="button" class="color-swatch" data-color="#0f766e" style="background:#0f766e;" aria-label="เขียวอมฟ้า"></button>
+        <div class="tb-divider"></div>
+        <input type="range" id="focus-size-slider" min="2" max="16" step="0.5" value="4.5" aria-label="ขนาดเส้น" />
+        <div class="tb-divider"></div>
+        <button type="button" id="focus-guide-toggle" class="tool-chip">เส้นบรรทัด</button>
+        <button type="button" id="focus-input-mode" class="tool-chip active">ปากกา+นิ้ว</button>
+        <button type="button" id="focus-undo" class="tool-chip">ย้อนกลับ</button>
+        <button type="button" id="focus-redo" class="tool-chip">ทำซ้ำ</button>
+        <button type="button" id="focus-clear" class="tool-chip" style="color:#fca5a5;">ล้างหน้า</button>
+      </div>
+      <div id="focus-clear-confirm" class="inline-confirm hidden">
+        <span>ต้องการล้างลายเส้นทั้งหมดในหน้านี้หรือไม่?</span>
+        <button type="button" id="focus-clear-yes" class="ui-btn danger" style="min-height:30px;padding:0 10px;font-size:12px;">ยืนยันล้างหน้า</button>
+        <button type="button" id="focus-clear-no" class="ui-btn" style="min-height:30px;padding:0 10px;font-size:12px;">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. QUICK FOLDER PICKER MODAL -->
+  <div id="pick-folder-modal" class="modal-backdrop hidden">
+    <div class="modal-card narrow">
+      <div class="modal-header">
+        <h2 class="modal-title">เลือกแฟ้มที่จะเก็บ</h2>
+        <button type="button" class="ui-btn ghost" data-close="pick-folder-modal">ปิด</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <input type="text" id="pick-new-folder-name" class="ui-input" enterkeyhint="done" autocomplete="off" placeholder="สร้างแฟ้มใหม่และเก็บทันที..." />
+          <button type="button" id="btn-pick-create-folder" class="ui-btn amber" style="white-space:nowrap;">สร้าง &amp; เก็บ</button>
+        </div>
+        <div id="pick-folder-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. FOLDER MODAL -->
+  <div id="folder-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="folder-modal-title">แฟ้มเอกสาร</h2>
+        <button type="button" class="ui-btn ghost" data-close="folder-modal">ปิด</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <input type="text" id="new-folder-name" class="ui-input" enterkeyhint="done" autocomplete="off" style="flex:1;min-width:160px;" placeholder="พิมพ์ชื่อแฟ้มใหม่..." />
+          <button type="button" id="btn-new-folder" class="ui-btn amber" style="white-space:nowrap;">+ สร้างแฟ้ม</button>
+        </div>
+        <div id="new-folder-colors" class="color-row" style="margin-bottom:12px;"></div>
+
+        <div id="folder-tabs" class="folder-tabs"></div>
+
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="folder-rename-input" class="ui-input" enterkeyhint="done" autocomplete="off" style="flex:1;min-width:140px;" placeholder="ชื่อแฟ้ม..." />
+          <button type="button" id="btn-rename-folder" class="ui-btn">เปลี่ยนชื่อแฟ้ม</button>
+          <button type="button" id="btn-delete-folder" class="ui-btn danger">ลบแฟ้ม</button>
+        </div>
+        <div id="folder-delete-confirm" class="inline-confirm hidden" style="margin-bottom:12px;">
+          <span>ลบแฟ้มนี้? กระดาษข้างในจะกลับไปวางที่โต๊ะปัจจุบัน</span>
+          <button type="button" id="folder-delete-yes" class="ui-btn danger" style="min-height:30px;padding:0 10px;font-size:12px;">ยืนยันลบ</button>
+          <button type="button" id="folder-delete-no" class="ui-btn" style="min-height:30px;padding:0 10px;font-size:12px;">ยกเลิก</button>
+        </div>
+
+        <div id="folder-sheets-grid" class="preview-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-folder-to-desk" class="ui-btn amber">เปิดเป็นโต๊ะใหม่ด้วย 0 แผ่นนี้</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10. MULTI-DESK SWITCHER MODAL -->
+  <div id="desk-modal" class="modal-backdrop hidden">
+    <div class="modal-card narrow">
+      <div class="modal-header">
+        <h2 class="modal-title">เลือกโต๊ะทำงาน</h2>
+        <button type="button" class="ui-btn ghost" data-close="desk-modal">ปิด</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <input type="text" id="new-desk-name" class="ui-input" enterkeyhint="done" autocomplete="off" placeholder="พิมพ์ชื่อโต๊ะใหม่..." />
+          <button type="button" id="btn-create-desk" class="ui-btn amber" style="white-space:nowrap;">+ สร้างโต๊ะ</button>
+        </div>
+        <div id="desk-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11. SEARCH MODAL -->
+  <div id="search-modal" class="modal-backdrop hidden">
+    <div class="modal-card narrow">
+      <div class="modal-header">
+        <h2 class="modal-title">ค้นหากระดาษ (ชื่อที่ซ่อนไว้)</h2>
+        <button type="button" class="ui-btn ghost" data-close="search-modal">ปิด</button>
+      </div>
+      <div class="modal-body">
+        <input type="search" id="search-input" class="ui-input" enterkeyhint="search" autocomplete="off" placeholder="พิมพ์ชื่อกระดาษที่ซ่อนไว้..." style="margin-bottom:14px;" />
+        <div id="search-results"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12. TRASH MODAL -->
+  <div id="trash-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">ถังขยะ — กระดาษที่ถูกขยำทิ้ง</h2>
+        <button type="button" class="ui-btn ghost" data-close="trash-modal">ปิด</button>
+      </div>
+      <div class="modal-body">
+        <div id="trash-empty-confirm" class="inline-confirm hidden" style="margin-bottom:12px;">
+          <span>ลบกระดาษทั้งหมดในถังขยะอย่างถาวรหรือไม่?</span>
+          <button type="button" id="trash-empty-yes" class="ui-btn danger" style="min-height:30px;padding:0 10px;font-size:12px;">ยืนยันลบถาวร</button>
+          <button type="button" id="trash-empty-no" class="ui-btn" style="min-height:30px;padding:0 10px;font-size:12px;">ยกเลิก</button>
+        </div>
+        <div id="trash-grid" class="preview-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-trash-restore-all" class="ui-btn amber">กู้คืนทั้งหมด</button>
+        <button type="button" id="btn-trash-empty" class="ui-btn danger">เทถังขยะ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 13. SETTINGS MODAL -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-card narrow">
+      <div class="modal-header">
+        <h2 class="modal-title">ตั้งค่า DeskNote</h2>
+        <button type="button" class="ui-btn ghost" data-close="settings-modal">ปิด</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:12px;color:#a1a1aa;font-weight:600;">ลายโต๊ะไม้ธรรมชาติ</div>
+        <div class="wood-grid">
+          <button type="button" class="wood-chip" data-wood="oak"><span class="wood-dot" style="background:#a67f58;"></span>โอ๊คธรรมชาติ</button>
+          <button type="button" class="wood-chip" data-wood="walnut"><span class="wood-dot" style="background:#5a4031;"></span>วอลนัทอบอุ่น</button>
+          <button type="button" class="wood-chip" data-wood="ash"><span class="wood-dot" style="background:#c8b8a2;"></span>แอชธรรมชาติ</button>
+        </div>
+        <div style="height:1px;background:rgba(255,255,255,0.08);margin:2px 0;"></div>
+        <button type="button" id="btn-sound-toggle" class="ui-btn" style="justify-content:space-between;">
+          <span>เสียงกระดาษเบา ๆ</span><span id="sound-status-text">เปิด</span>
+        </button>
+        <button type="button" id="btn-change-pin" class="ui-btn" style="justify-content:space-between;">
+          <span>เปลี่ยนรหัสผ่าน 6 หลัก</span><span>›</span>
+        </button>
+        <div style="height:1px;background:rgba(255,255,255,0.08);margin:2px 0;"></div>
+        <button type="button" id="btn-export-json" class="ui-btn amber">ส่งออกข้อมูล (.json)</button>
+        <button type="button" id="btn-import-json" class="ui-btn">นำเข้าข้อมูล (.json)</button>
+        <input type="file" id="import-file-input" accept=".json,application/json" class="hidden" />
+        <div id="import-confirm" class="inline-confirm hidden">
+          <span id="import-confirm-text">นำเข้าข้อมูลและเขียนทับโต๊ะปัจจุบัน?</span>
+          <button type="button" id="import-yes" class="ui-btn amber" style="min-height:30px;padding:0 10px;font-size:12px;">ยืนยันนำเข้า</button>
+          <button type="button" id="import-no" class="ui-btn" style="min-height:30px;padding:0 10px;font-size:12px;">ยกเลิก</button>
+        </div>
+        <div style="height:1px;background:rgba(255,255,255,0.08);margin:2px 0;"></div>
+        <button type="button" id="btn-reset-all" class="ui-btn danger">รีเซ็ตข้อมูลทั้งหมด</button>
+        <div id="reset-all-confirm" class="inline-confirm hidden">
+          <span>ล้างข้อมูลและรหัสผ่านทั้งหมดในเครื่องนี้?</span>
+          <button type="button" id="reset-all-yes" class="ui-btn danger" style="min-height:30px;padding:0 10px;font-size:12px;">ยืนยันรีเซ็ต</button>
+          <button type="button" id="reset-all-no" class="ui-btn" style="min-height:30px;padding:0 10px;font-size:12px;">ยกเลิก</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 14. ENLARGED 6-DIGIT PIN LOCK OVERLAY -->
+  <div id="pin-overlay" role="dialog" aria-modal="true" aria-label="รหัสผ่าน 6 หลัก">
+    <div class="pin-container">
+      <div class="pin-lock-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </div>
+      <h1 id="pin-heading">ตั้งรหัสผ่าน 6 หลัก</h1>
+      <p id="pin-subtitle">ขั้นตอน 1/2 — กำหนดรหัสผ่านใหม่</p>
+      <div id="pin-dots">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+      </div>
+      <div id="pin-error"></div>
+
+      <div id="pin-keypad">
+        <button type="button" class="pin-key" data-pin-key="1">1</button>
+        <button type="button" class="pin-key" data-pin-key="2">2</button>
+        <button type="button" class="pin-key" data-pin-key="3">3</button>
+        <button type="button" class="pin-key" data-pin-key="4">4</button>
+        <button type="button" class="pin-key" data-pin-key="5">5</button>
+        <button type="button" class="pin-key" data-pin-key="6">6</button>
+        <button type="button" class="pin-key" data-pin-key="7">7</button>
+        <button type="button" class="pin-key" data-pin-key="8">8</button>
+        <button type="button" class="pin-key" data-pin-key="9">9</button>
+        <button type="button" class="pin-key action" data-pin-key="clear">ล้าง</button>
+        <button type="button" class="pin-key" data-pin-key="0">0</button>
+        <button type="button" class="pin-key action" data-pin-key="back" aria-label="ลบ">⌫</button>
+      </div>
+
+      <div class="pin-footer-links">
+        <button type="button" id="pin-cancel-change" class="ui-btn ghost hidden">ยกเลิก</button>
+        <button type="button" id="pin-forgot-btn" class="ui-btn ghost hidden" style="color:#a1a1aa;font-size:12px;">รีเซ็ตแอป (กรณีลืมรหัส)</button>
+        <div id="pin-reset-confirm" class="inline-confirm hidden">
+          <span>ยืนยันล้างรหัสผ่านและข้อมูลทั้งหมด?</span>
+          <button type="button" id="pin-reset-yes" class="ui-btn danger" style="min-height:30px;padding:0 10px;font-size:12px;">ยืนยันรีเซ็ต</button>
+          <button type="button" id="pin-reset-no" class="ui-btn" style="min-height:30px;padding:0 10px;font-size:12px;">ยกเลิก</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================
+         1. SAFE STORAGE + SYNCHRONOUS PURE-JS SHA-256
+         ========================================================= */
+      const PIN_KEY = 'desknote_pin_hash_v1';
+      const STATE_KEY = 'desknote_state_v2';
+      const IDB_NAME = 'DeskNoteDB_v2';
+      const IDB_STORE = 'workspace';
+      const IDB_KEY = 'main';
+
+      let memPin = null;
+      let memState = null;
+
+      function lsGet(k) {
+        try { return window.localStorage.getItem(k); } catch (e) { return null; }
+      }
+      function lsSet(k, v) {
+        try { window.localStorage.setItem(k, v); } catch (e) {}
+      }
+      function lsDel(k) {
+        try { window.localStorage.removeItem(k); } catch (e) {}
+      }
+
+      function sha256Sync(ascii) {
+        function rrot(v, a) { return (v >>> a) | (v << (32 - a)); }
+        const maxWord = Math.pow(2, 32);
+        const words = [];
+        const bitLen = ascii.length * 8;
+        const hash = [
+          0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+          0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+        ];
+        const k = [
+          0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+          0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+          0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+          0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+          0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+          0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+          0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+          0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+        ];
+        ascii += '\x80';
+        while ((ascii.length % 64) - 56) ascii += '\x00';
+        for (let i = 0; i < ascii.length; i++) {
+          const j = ascii.charCodeAt(i);
+          words[i >> 2] |= j << ((3 - (i % 4)) * 8);
+        }
+        words[words.length] = (bitLen / maxWord) | 0;
+        words[words.length] = bitLen | 0;
+
+        for (let j = 0; j < words.length;) {
+          const w = words.slice(j, j += 16);
+          const old = hash.slice(0);
+          for (let i = 0; i < 64; i++) {
+            if (i >= 16) {
+              const w15 = w[i - 15], w2 = w[i - 2];
+              const s0 = rrot(w15, 7) ^ rrot(w15, 18) ^ (w15 >>> 3);
+              const s1 = rrot(w2, 17) ^ rrot(w2, 19) ^ (w2 >>> 10);
+              w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+            }
+            const a = hash[0], b = hash[1], c = hash[2], d = hash[3];
+            const e = hash[4], f = hash[5], g = hash[6], h = hash[7];
+            const S1 = rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25);
+            const ch = (e & f) ^ ((~e) & g);
+            const t1 = (h + S1 + ch + k[i] + w[i]) | 0;
+            const S0 = rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) | 0;
+            hash[7] = g; hash[6] = f; hash[5] = e; hash[4] = (d + t1) | 0;
+            hash[3] = c; hash[2] = b; hash[1] = a; hash[0] = (t1 + t2) | 0;
+          }
+          for (let i = 0; i < 8; i++) hash[i] = (hash[i] + old[i]) | 0;
+        }
+        return hash.map(x => ('00000000' + (x >>> 0).toString(16)).slice(-8)).join('');
+      }
+
+      function hashPin(pin) {
+        return sha256Sync(String(pin) + '_desknote_v1');
+      }
+      function getPinHash() {
+        return memPin || lsGet(PIN_KEY) || null;
+      }
+      function setPinHash(h) {
+        memPin = h;
+        lsSet(PIN_KEY, h);
+      }
+      function clearPinHash() {
+        memPin = null;
+        lsDel(PIN_KEY);
+      }
+
+      /* =========================================================
+         2. TOAST & PIN LOCK (WIRED IMMEDIATELY BEFORE ASYNC WORK)
+         ========================================================= */
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+      }
+
+      let pinMode = 'setup_1';
+      let pinBuffer = '';
+      let pinTemp = '';
+      let pinTimer = null;
+
+      function updatePinDots() {
+        const dots = document.querySelectorAll('#pin-dots .pin-dot');
+        for (let i = 0; i < dots.length; i++) {
+          dots[i].classList.toggle('filled', i < pinBuffer.length);
+        }
+      }
+
+      function openPinOverlay(mode) {
+        if (pinTimer) { clearTimeout(pinTimer); pinTimer = null; }
+        pinMode = mode;
+        pinBuffer = '';
+        pinTemp = '';
+        const ov = document.getElementById('pin-overlay');
+        const h = document.getElementById('pin-heading');
+        const sub = document.getElementById('pin-subtitle');
+        const err = document.getElementById('pin-error');
+        const cancelBtn = document.getElementById('pin-cancel-change');
+        const forgotBtn = document.getElementById('pin-forgot-btn');
+        const resetBox = document.getElementById('pin-reset-confirm');
+
+        err.textContent = '';
+        cancelBtn.classList.add('hidden');
+        forgotBtn.classList.add('hidden');
+        resetBox.classList.add('hidden');
+
+        if (mode === 'setup_1') {
+          h.textContent = 'ตั้งรหัสผ่าน 6 หลัก';
+          sub.textContent = 'ขั้นตอน 1/2 — กำหนดรหัสผ่านใหม่';
+        } else if (mode === 'setup_2') {
+          h.textContent = 'ยืนยันรหัสผ่าน 6 หลักอีกครั้ง';
+          sub.textContent = 'ขั้นตอน 2/2 — กดรหัสเดิมซ้ำเพื่อยืนยัน';
+        } else if (mode === 'unlock') {
+          h.textContent = 'กรอกรหัสผ่าน 6 หลัก';
+          sub.textContent = 'ปลดล็อกโต๊ะทำงาน DeskNote';
+          forgotBtn.classList.remove('hidden');
+        } else if (mode === 'change_old') {
+          h.textContent = 'กรอกรหัสผ่านเดิม';
+          sub.textContent = 'ยืนยันตัวตนก่อนเปลี่ยนรหัสใหม่';
+          cancelBtn.classList.remove('hidden');
+        } else if (mode === 'change_new') {
+          h.textContent = 'ตั้งรหัสผ่านใหม่ 6 หลัก';
+          sub.textContent = 'ขั้นตอน 1/2 — รหัสผ่านใหม่';
+          cancelBtn.classList.remove('hidden');
+        } else if (mode === 'change_confirm') {
+          h.textContent = 'ยืนยันรหัสผ่านใหม่ 6 หลัก';
+          sub.textContent = 'ขั้นตอน 2/2 — กดรหัสใหม่อีกครั้ง';
+          cancelBtn.classList.remove('hidden');
+        }
+
+        updatePinDots();
+        ov.style.display = 'flex';
+        ov.classList.remove('hidden');
+      }
+
+      function closePinOverlay() {
+        if (pinTimer) { clearTimeout(pinTimer); pinTimer = null; }
+        const ov = document.getElementById('pin-overlay');
+        ov.style.display = 'none';
+        ov.classList.add('hidden');
+        pinBuffer = '';
+        pinTemp = '';
+        renderSheets();
+      }
+
+      function triggerPinError(msg) {
+        const dots = document.getElementById('pin-dots');
+        document.getElementById('pin-error').textContent = msg;
+        dots.classList.remove('pin-shake');
+        void dots.offsetWidth;
+        dots.classList.add('pin-shake');
+        if (pinTimer) clearTimeout(pinTimer);
+        pinTimer = setTimeout(() => {
+          pinTimer = null;
+          pinBuffer = '';
+          updatePinDots();
+        }, 280);
+      }
+
+      function processCompletePin() {
+        const entered = pinBuffer;
+        if (pinTimer) clearTimeout(pinTimer);
+        pinTimer = setTimeout(() => {
+          pinTimer = null;
+          if (pinMode === 'setup_1') {
+            pinTemp = entered;
+            pinMode = 'setup_2';
+            pinBuffer = '';
+            document.getElementById('pin-heading').textContent = 'ยืนยันรหัสผ่าน 6 หลักอีกครั้ง';
+            document.getElementById('pin-subtitle').textContent = 'ขั้นตอน 2/2 — กดรหัสเดิมซ้ำเพื่อยืนยัน';
+            updatePinDots();
+          } else if (pinMode === 'setup_2') {
+            if (entered === pinTemp) {
+              setPinHash(hashPin(entered));
+              closePinOverlay();
+              showToast('ตั้งค่ารหัสผ่านเรียบร้อยแล้ว');
+            } else {
+              pinTemp = '';
+              pinMode = 'setup_1';
+              document.getElementById('pin-heading').textContent = 'ตั้งรหัสผ่าน 6 หลัก';
+              document.getElementById('pin-subtitle').textContent = 'ขั้นตอน 1/2 — กำหนดรหัสผ่านใหม่';
+              triggerPinError('รหัสผ่านไม่ตรงกัน กรุณาลองใหม่');
+            }
+          } else if (pinMode === 'unlock') {
+            if (hashPin(entered) === getPinHash()) {
+              closePinOverlay();
+              showToast('ปลดล็อกโต๊ะทำงานแล้ว');
+            } else {
+              triggerPinError('รหัสผ่านไม่ถูกต้อง');
+            }
+          } else if (pinMode === 'change_old') {
+            if (hashPin(entered) === getPinHash()) {
+              pinMode = 'change_new';
+              pinBuffer = '';
+              document.getElementById('pin-heading').textContent = 'ตั้งรหัสผ่านใหม่ 6 หลัก';
+              document.getElementById('pin-subtitle').textContent = 'ขั้นตอน 1/2 — รหัสผ่านใหม่';
+              updatePinDots();
+            } else {
+              triggerPinError('รหัสผ่านเดิมไม่ถูกต้อง');
+            }
+          } else if (pinMode === 'change_new') {
+            pinTemp = entered;
+            pinMode = 'change_confirm';
+            pinBuffer = '';
+            document.getElementById('pin-heading').textContent = 'ยืนยันรหัสผ่านใหม่ 6 หลัก';
+            document.getElementById('pin-subtitle').textContent = 'ขั้นตอน 2/2 — กดรหัสใหม่อีกครั้ง';
+            updatePinDots();
+          } else if (pinMode === 'change_confirm') {
+            if (entered === pinTemp) {
+              setPinHash(hashPin(entered));
+              closePinOverlay();
+              showToast('เปลี่ยนรหัสผ่านสำเร็จ');
+            } else {
+              pinTemp = '';
+              pinMode = 'change_new';
+              document.getElementById('pin-heading').textContent = 'ตั้งรหัสผ่านใหม่ 6 หลัก';
+              document.getElementById('pin-subtitle').textContent = 'ขั้นตอน 1/2 — รหัสผ่านใหม่';
+              triggerPinError('รหัสผ่านใหม่ไม่ตรงกัน');
+            }
+          }
+        }, 160);
+      }
+
+      function handlePinKey(key) {
+        if (pinTimer) return;
+        if (key === 'clear') {
+          pinBuffer = '';
+          document.getElementById('pin-error').textContent = '';
+          updatePinDots();
+        } else if (key === 'back') {
+          if (pinBuffer.length > 0) {
+            pinBuffer = pinBuffer.slice(0, -1);
+            updatePinDots();
+          }
+        } else if (/^[0-9]$/.test(key) && pinBuffer.length < 6) {
+          pinBuffer += key;
+          document.getElementById('pin-error').textContent = '';
+          updatePinDots();
+          if (pinBuffer.length === 6) processCompletePin();
+        }
+      }
+
+      document.getElementById('pin-keypad').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pin-key]');
+        if (!btn) return;
+        btn.classList.add('is-pressed');
+        setTimeout(() => btn.classList.remove('is-pressed'), 120);
+        handlePinKey(btn.getAttribute('data-pin-key'));
+      });
+      document.getElementById('pin-cancel-change').addEventListener('click', closePinOverlay);
+      document.getElementById('pin-forgot-btn').addEventListener('click', () => {
+        document.getElementById('pin-reset-confirm').classList.toggle('hidden');
+      });
+      document.getElementById('pin-reset-no').addEventListener('click', () => {
+        document.getElementById('pin-reset-confirm').classList.add('hidden');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+        const ov = document.getElementById('pin-overlay');
+        if (!ov || ov.classList.contains('hidden') || ov.style.display === 'none') return;
+        if (e.key >= '0' && e.key <= '9') {
+          e.preventDefault();
+          handlePinKey(e.key);
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          handlePinKey('back');
+        } else if (e.key === 'Escape' || e.key === 'Delete') {
+          e.preventDefault();
+          handlePinKey('clear');
+        }
+      });
+
+      // Open PIN screen immediately
+      openPinOverlay(getPinHash() ? 'unlock' : 'setup_1');
+
+      /* =========================================================
+         3. CONSTANTS & WORKSPACE STATE
+         ========================================================= */
+      const SHEET_W = 96;
+      const SHEET_H = 136;
+      const LOGICAL_W = 1000;
+      const LOGICAL_H = 1414;
+      const ZOOM_LEVELS = { out: 0.76, mid: 1.0, in: 1.30 };
+      const FOLDER_COLORS = ['#9a5b32', '#3b6e6c', '#56667c', '#7a5c52', '#5b6c4c', '#7a4b5c'];
+
+      // Gentle damped pivot physics (never spins wildly)
+      const TORQUE_GAIN = 0.00055;
+      const LINEAR_DAMPING = 0.68;
+      const ANGULAR_DAMPING = 0.72;
+      const MAX_OMEGA = 2.0;
+      const CENTER_DEADZONE = Math.hypot(SHEET_W / 2, SHEET_H / 2) * 0.32;
+
+      function createDefaultState() {
+        const cx = Math.max(220, Math.round(window.innerWidth / 2));
+        const cy = Math.max(260, Math.round(window.innerHeight / 2));
+        return {
+          currentDeskId: 'desk_1',
+          desks: [{ id: 'desk_1', name: 'โต๊ะ 1', maxZ: 10 }],
+          folders: [
+            { id: 'f_work', name: 'แฟ้มงาน', color: '#9a5b32' },
+            { id: 'f_idea', name: 'ไอเดีย', color: '#3b6e6c' },
+            { id: 'f_life', name: 'ส่วนตัว', color: '#7a5c52' },
+            { id: 'f_ref', name: 'อ้างอิง', color: '#56667c' }
+          ],
+          sheets: [
+            { id: 'p_init_1', deskId: 'desk_1', title: '', x: cx - 168, y: cy - 72, angle: -4, zIndex: 2, dogEar: true, folderId: null, strokes: [] },
+            { id: 'p_init_2', deskId: 'desk_1', title: '', x: cx - 44, y: cy - 52, angle: 1.8, zIndex: 3, dogEar: false, folderId: null, strokes: [] },
+            { id: 'p_init_3', deskId: 'desk_1', title: '', x: cx + 82, y: cy - 78, angle: 5.5, zIndex: 4, dogEar: false, folderId: null, strokes: [] }
+          ],
+          trash: [],
+          zoomMode: 'mid',
+          woodStyle: 'oak',
+          soundEnabled: true
+        };
+      }
+
+      let state = createDefaultState();
+      const woodCache = {};
+      const physicsMap = new Map();
+
+      let selectedSheetId = null;
+      let activeFolderId = 'f_work';
+      let newFolderColor = FOLDER_COLORS[0];
+      let pendingFolderSheetId = null;
+      let pendingImportState = null;
+
+      let focusSheetId = null;
+      let redoStack = [];
+      let focusTool = 'pen';
+      let focusColor = '#18181b';
+      let focusSize = 4.5;
+      let allowFingerDraw = true;
+      let showGuideLines = false;
+      let isDrawing = false;
+      let activeStroke = null;
+      let activePointerId = null;
+
+      /* =========================================================
+         4. HELPERS & PERSISTENCE (SYNC LS + DEBOUNCED IDB)
+         ========================================================= */
+      function uid(prefix) {
+        return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+      function getCurrentDesk() {
+        let d = state.desks.find(x => x.id === state.currentDeskId);
+        if (!d) {
+          d = state.desks[0];
+          if (d) state.currentDeskId = d.id;
+        }
+        return d;
+      }
+      function getZoomScale() {
+        return ZOOM_LEVELS[state.zoomMode] || 1.0;
+      }
+      function getDisplayRect(sheet) {
+        const scale = getZoomScale();
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        return {
+          x: cx + (sheet.x - cx) * scale,
+          y: cy + (sheet.y - cy) * scale,
+          w: SHEET_W * scale,
+          h: SHEET_H * scale,
+          scale
+        };
+      }
+      function formatThaiTime(iso) {
+        if (!iso) return '';
+        const diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+        if (diff < 60) return 'เมื่อสักครู่';
+        if (diff < 3600) return `${Math.floor(diff / 60)} นาทีที่แล้ว`;
+        if (diff < 86400) return `${Math.floor(diff / 3600)} ชม.ที่แล้ว`;
+        return `${Math.floor(diff / 86400)} วันที่แล้ว`;
+      }
+
+      function normalizeLoadedState(parsed) {
+        if (!parsed || !Array.isArray(parsed.desks) || !parsed.desks.length) return null;
+        if (!Array.isArray(parsed.folders) || !parsed.folders.length) {
+          parsed.folders = createDefaultState().folders;
+        }
+        if (!Array.isArray(parsed.sheets)) parsed.sheets = [];
+        // Migrate hiddenName -> title seamlessly
+        parsed.sheets.forEach(s => {
+          if (s.title === undefined) s.title = s.hiddenName || '';
+        });
+        if (!Array.isArray(parsed.trash)) parsed.trash = [];
+        parsed.trash.forEach(s => {
+          if (s.title === undefined) s.title = s.hiddenName || '';
+        });
+        if (!parsed.zoomMode || !ZOOM_LEVELS[parsed.zoomMode]) parsed.zoomMode = 'mid';
+        if (!parsed.woodStyle || !['oak', 'walnut', 'ash'].includes(parsed.woodStyle)) parsed.woodStyle = 'oak';
+        if (typeof parsed.soundEnabled !== 'boolean') parsed.soundEnabled = true;
+        if (!parsed.desks.some(d => d.id === parsed.currentDeskId)) parsed.currentDeskId = parsed.desks[0].id;
+        return parsed;
+      }
+
+      function loadSyncFromLS() {
+        try {
+          const raw = memState || lsGet(STATE_KEY);
+          if (!raw) return false;
+          const parsed = normalizeLoadedState(JSON.parse(raw));
+          if (parsed) {
+            state = parsed;
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+
+      let idbPromise = null;
+      function openIDB() {
+        if (idbPromise) return idbPromise;
+        idbPromise = new Promise((resolve, reject) => {
+          try {
+            if (!window.indexedDB) return reject(new Error('No IDB'));
+            const req = indexedDB.open(IDB_NAME, 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          } catch (e) { reject(e); }
+        });
+        return idbPromise;
+      }
+
+      let saveTimer = null;
+      function saveState() {
+        try {
+          const str = JSON.stringify(state);
+          memState = str;
+          lsSet(STATE_KEY, str);
+        } catch (e) {}
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          openIDB().then(db => {
+            try {
+              const tx = db.transaction(IDB_STORE, 'readwrite');
+              tx.objectStore(IDB_STORE).put(state, IDB_KEY);
+            } catch (e) {}
+          }).catch(() => {});
+        }, 250);
+      }
+
+      function loadAsyncFromIDB() {
+        openIDB().then(db => {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+            req.onsuccess = () => {
+              if (!req.result) return;
+              const parsed = normalizeLoadedState(req.result);
+              if (!parsed) return;
+              const currentHasData = state.sheets.some(s => s.strokes && s.strokes.length > 0) || state.sheets.length > 3;
+              if (!currentHasData) {
+                state = parsed;
+                updateDeskHeader();
+                updateZoomUI();
+                applyWoodTheme();
+                renderTrashBin();
+                renderSheets();
+              }
+            };
+          } catch (e) {}
+        }).catch(() => {});
+      }
+
+      /* =========================================================
+         5. SUBTLE WEB AUDIO PAPER FOLEY
+         ========================================================= */
+      let audioCtx = null;
+      function playNoise(duration, freq, gainVal) {
+        if (!state.soundEnabled) return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          const count = Math.floor(audioCtx.sampleRate * duration);
+          const buf = audioCtx.createBuffer(1, count, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < count; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / count);
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = freq;
+          filter.Q.value = 1.1;
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          src.start();
+        } catch (e) {}
+      }
+      const soundPick = () => playNoise(0.07, 1800, 0.05);
+      const soundSlip = () => playNoise(0.11, 1100, 0.07);
+      const soundCrumple = () => {
+        playNoise(0.09, 2300, 0.08);
+        setTimeout(() => playNoise(0.11, 1650, 0.07), 65);
+      };
+
+      /* =========================================================
+         6. NATURAL PROCEDURAL WOOD TEXTURE (NO HARSH STRIPES)
+         ========================================================= */
+      function generateWoodTextureDataURL(style) {
+        if (woodCache[style]) return woodCache[style];
+        try {
+          const W = 1440, H = 900;
+          const cv = document.createElement('canvas');
+          cv.width = W;
+          cv.height = H;
+          const ctx = cv.getContext('2d');
+
+          const palettes = {
+            oak:    { base: [164, 128, 90],  grain: [110, 80, 52],  pore: [92, 66, 42],  seam: 'rgba(62, 42, 24, 0.24)' },
+            walnut: { base: [92, 66, 50],    grain: [52, 36, 26],   pore: [38, 25, 18],  seam: 'rgba(24, 15, 10, 0.34)' },
+            ash:    { base: [198, 182, 160], grain: [152, 136, 116],pore: [130, 116, 98],seam: 'rgba(104, 88, 70, 0.22)' }
+          };
+          const pal = palettes[style] || palettes.oak;
+
+          // Seeded pseudo-random
+          let seed = style === 'walnut' ? 4019 : style === 'ash' ? 8821 : 1337;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+
+          const plankCount = 6;
+          const plankH = H / plankCount;
+
+          for (let p = 0; p < plankCount; p++) {
+            const y0 = Math.floor(p * plankH);
+            const h = Math.ceil(plankH) + 1;
+            // Subtle ±3–6% brightness variation per plank
+            const shift = 1 + (rand() * 0.09 - 0.045);
+            const r = Math.min(255, Math.round(pal.base[0] * shift));
+            const g = Math.min(255, Math.round(pal.base[1] * shift));
+            const b = Math.min(255, Math.round(pal.base[2] * shift));
+
+            const grad = ctx.createLinearGradient(0, y0, W, y0 + h);
+            grad.addColorStop(0, `rgb(${r - 3}, ${g - 3}, ${b - 2})`);
+            grad.addColorStop(0.5, `rgb(${r + 2}, ${g + 2}, ${b + 1})`);
+            grad.addColorStop(1, `rgb(${r - 4}, ${g - 3}, ${b - 2})`);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, y0, W, h);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, y0, W, h);
+            ctx.clip();
+
+            // Undulating organic grain lines
+            const phase1 = rand() * Math.PI * 2;
+            const phase2 = rand() * Math.PI * 2;
+            const knotX = W * (0.15 + rand() * 0.7);
+            const knotY = y0 + h * (0.28 + rand() * 0.44);
+            const hasKnot = rand() > 0.48;
+            const knotR = 14 + rand() * 14;
+
+            for (let i = 0; i < 38; i++) {
+              const baseY = y0 + (i / 38) * h;
+              const alpha = 0.05 + rand() * 0.09;
+              ctx.strokeStyle = `rgba(${pal.grain[0]}, ${pal.grain[1]}, ${pal.grain[2]}, ${alpha.toFixed(3)})`;
+              ctx.lineWidth = 0.8 + rand() * 1.4;
+              ctx.beginPath();
+              for (let x = 0; x <= W; x += 24) {
+                let wave =
+                  Math.sin(x * 0.0045 + phase1 + i * 0.14) * 5.2 +
+                  Math.sin(x * 0.013 + phase2 + i * 0.25) * 1.9 +
+                  Math.sin(x * 0.002 + i * 0.07) * 3.1;
+                if (hasKnot) {
+                  const dx = x - knotX;
+                  const dy = baseY - knotY;
+                  const d = Math.hypot(dx, dy);
+                  if (d < knotR * 5) {
+                    const push = Math.exp(-d / (knotR * 1.9)) * (dy >= 0 ? 1 : -1) * 12;
+                    wave += push;
+                  }
+                }
+                const yy = baseY + wave;
+                if (x === 0) ctx.moveTo(x, yy);
+                else ctx.lineTo(x, yy);
+              }
+              ctx.stroke();
+            }
+
+            // Tiny soft wood knot
+            if (hasKnot) {
+              const kg = ctx.createRadialGradient(knotX, knotY, 1, knotX, knotY, knotR * 1.4);
+              kg.addColorStop(0, `rgba(${pal.pore[0]}, ${pal.pore[1]}, ${pal.pore[2]}, 0.34)`);
+              kg.addColorStop(0.55, `rgba(${pal.grain[0]}, ${pal.grain[1]}, ${pal.grain[2]}, 0.16)`);
+              kg.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = kg;
+              ctx.beginPath();
+              ctx.ellipse(knotX, knotY, knotR * 1.7, knotR * 0.72, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Micro wood pores
+            ctx.fillStyle = `rgba(${pal.pore[0]}, ${pal.pore[1]}, ${pal.pore[2]}, 0.11)`;
+            for (let m = 0; m < 220; m++) {
+              const px = rand() * W;
+              const py = y0 + rand() * h;
+              ctx.fillRect(px, py, 2 + rand() * 8, 1);
+            }
+
+            ctx.restore();
+
+            // Ultra-fine 1px plank seam line
+            if (p > 0) {
+              ctx.fillStyle = pal.seam;
+              ctx.fillRect(0, y0, W, 1);
+              ctx.fillStyle = 'rgba(255, 245, 225, 0.08)';
+              ctx.fillRect(0, y0 + 1, W, 1);
+            }
+          }
+
+          // Soft overhead warm daylight vignette
+          const vig = ctx.createRadialGradient(W * 0.5, H * 0.44, H * 0.12, W * 0.5, H * 0.5, W * 0.72);
+          vig.addColorStop(0, 'rgba(255, 244, 220, 0.12)');
+          vig.addColorStop(0.65, 'rgba(0, 0, 0, 0.04)');
+          vig.addColorStop(1, 'rgba(0, 0, 0, 0.30)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, W, H);
+
+          const url = cv.toDataURL('image/jpeg', 0.86);
+          woodCache[style] = url;
+          return url;
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function applyWoodTheme() {
+        const style = state.woodStyle || 'oak';
+        const desk = document.getElementById('desk-viewport');
+        if (desk) {
+          const url = generateWoodTextureDataURL(style);
+          if (url) desk.style.backgroundImage = `url("${url}")`;
+        }
+        document.querySelectorAll('.wood-chip').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.wood === style);
+        });
+      }
+
+      /* =========================================================
+         7. STUDIO-GRADE CONTINUOUS INK ENGINE (ZERO DASHES)
+         ========================================================= */
+      function normalizePoint(pt) {
+        let x = Number(pt.x) || 0;
+        let y = Number(pt.y) || 0;
+        if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
+          x *= LOGICAL_W;
+          y *= LOGICAL_H;
+        }
+        const rawP = pt.p !== undefined ? pt.p : 0.5;
+        return { x, y, p: Math.max(0.08, Math.min(1.0, Number(rawP) || 0.5)) };
+      }
+
+      function buildSmoothSpine(rawPts, isPen, stepDensity) {
+        const pts = rawPts.map(normalizePoint);
+        if (pts.length <= 1) return pts;
+
+        const smooth = [{ ...pts[0] }];
+        const alpha = 0.62;
+        for (let i = 1; i < pts.length - 1; i++) {
+          const prev = smooth[i - 1];
+          const curr = pts[i];
+          smooth.push({
+            x: prev.x + (curr.x - prev.x) * alpha,
+            y: prev.y + (curr.y - prev.y) * alpha,
+            p: curr.p
+          });
+        }
+        smooth.push({ ...pts[pts.length - 1] });
+
+        const pSmooth = new Array(smooth.length);
+        pSmooth[0] = smooth[0].p;
+        for (let i = 1; i < smooth.length; i++) {
+          const a = smooth[i - 1];
+          const b = smooth[i];
+          let targetP = b.p;
+          if (!isPen) {
+            const dist = Math.hypot(b.x - a.x, b.y - a.y);
+            targetP = Math.max(0.28, Math.min(0.86, 0.76 - dist * 0.01));
+          }
+          pSmooth[i] = pSmooth[i - 1] * 0.5 + targetP * 0.5;
+        }
+
+        const spine = [];
+        let prevMid = { x: smooth[0].x, y: smooth[0].y, p: pSmooth[0] };
+        spine.push(prevMid);
+
+        for (let i = 1; i < smooth.length - 1; i++) {
+          const ctrl = smooth[i];
+          const next = smooth[i + 1];
+          const currMid = {
+            x: (ctrl.x + next.x) * 0.5,
+            y: (ctrl.y + next.y) * 0.5,
+            p: (pSmooth[i] + pSmooth[i + 1]) * 0.5
+          };
+          const segDist = Math.hypot(ctrl.x - prevMid.x, ctrl.y - prevMid.y) +
+                          Math.hypot(currMid.x - ctrl.x, currMid.y - ctrl.y);
+          const steps = Math.max(2, Math.ceil(segDist / stepDensity));
+          for (let s = 1; s <= steps; s++) {
+            const u = s / steps;
+            const inv = 1 - u;
+            spine.push({
+              x: inv * inv * prevMid.x + 2 * inv * u * ctrl.x + u * u * currMid.x,
+              y: inv * inv * prevMid.y + 2 * inv * u * ctrl.y + u * u * currMid.y,
+              p: prevMid.p + (currMid.p - prevMid.p) * u
+            });
+          }
+          prevMid = currMid;
+        }
+
+        const last = smooth[smooth.length - 1];
+        const endDist = Math.hypot(last.x - prevMid.x, last.y - prevMid.y);
+        const endSteps = Math.max(1, Math.ceil(endDist / stepDensity));
+        for (let s = 1; s <= endSteps; s++) {
+          const u = s / endSteps;
+          spine.push({
+            x: prevMid.x + (last.x - prevMid.x) * u,
+            y: prevMid.y + (last.y - prevMid.y) * u,
+            p: prevMid.p + (pSmooth[smooth.length - 1] - prevMid.p) * u
+          });
+        }
+        return spine;
+      }
+
+      function drawPenRibbon(ctx, stroke, sx, sy, stepDensity) {
+        const raw = stroke.points;
+        if (!raw || !raw.length) return;
+        const size = (stroke.size || 4.5) * sx;
+        const first = normalizePoint(raw[0]);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = stroke.color || '#18181b';
+
+        if (raw.length === 1) {
+          const r = Math.max(0.7, (size * 0.5) * (0.42 + 0.85 * Math.pow(first.p, 0.78)));
+          ctx.beginPath();
+          ctx.arc(first.x * sx, first.y * sy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          return;
+        }
+
+        const spine = buildSmoothSpine(raw, !!stroke.isPen, stepDensity);
+        if (spine.length < 2) { ctx.restore(); return; }
+
+        const n = spine.length;
+        const total = Math.max(1, n - 1);
+        const left = new Array(n);
+        const right = new Array(n);
+        const radii = new Array(n);
+
+        for (let i = 0; i < n; i++) {
+          const p0 = spine[Math.max(0, i - 1)];
+          const p1 = spine[Math.min(n - 1, i + 1)];
+          const dx = (p1.x - p0.x) * sx;
+          const dy = (p1.y - p0.y) * sy;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = -dy / len;
+          const ny = dx / len;
+
+          let taper = 1;
+          if (i < 2) taper = 0.74 + (i / 2) * 0.26;
+          else if (i > n - 3) taper = 0.74 + ((total - i) / 2) * 0.26;
+
+          const r = Math.max(0.65, (size * 0.5) * (0.42 + 0.85 * Math.pow(spine[i].p, 0.78)) * taper);
+          radii[i] = r;
+          const px = spine[i].x * sx;
+          const py = spine[i].y * sy;
+          left[i] = { x: px + nx * r, y: py + ny * r };
+          right[i] = { x: px - nx * r, y: py - ny * r };
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(left[0].x, left[0].y);
+        for (let i = 1; i < n; i++) ctx.lineTo(left[i].x, left[i].y);
+
+        const ePrev = spine[n - 2], eLast = spine[n - 1];
+        const eAngle = Math.atan2((eLast.y - ePrev.y) * sy, (eLast.x - ePrev.x) * sx);
+        const eR = radii[n - 1];
+        for (let s = 1; s <= 8; s++) {
+          const a = eAngle + Math.PI * 0.5 - (Math.PI * s) / 8;
+          ctx.lineTo(eLast.x * sx + Math.cos(a) * eR, eLast.y * sy + Math.sin(a) * eR);
+        }
+
+        for (let i = n - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+
+        const sFirst = spine[0], sNext = spine[1];
+        const sAngle = Math.atan2((sNext.y - sFirst.y) * sy, (sNext.x - sFirst.x) * sx);
+        const sR = radii[0];
+        for (let s = 1; s <= 8; s++) {
+          const a = sAngle - Math.PI * 0.5 - (Math.PI * s) / 8;
+          ctx.lineTo(sFirst.x * sx + Math.cos(a) * sR, sFirst.y * sy + Math.sin(a) * sR);
+        }
+
+        ctx.closePath();
+        ctx.fill('nonzero');
+        ctx.restore();
+      }
+
+      function drawSmoothLineStroke(ctx, stroke, sx, sy, isEraser) {
+        const raw = stroke.points;
+        if (!raw || !raw.length) return;
+        const pts = raw.map(normalizePoint);
+        const lw = (stroke.size || 4.5) * (isEraser ? 5.6 : 3.8) * sx;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(1.2, lw);
+        if (isEraser) {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.strokeStyle = 'rgba(0,0,0,1)';
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.globalCompositeOperation = 'destination-over';
+          ctx.strokeStyle = stroke.color || '#b45309';
+          ctx.globalAlpha = 0.32;
+        }
+        ctx.beginPath();
+        if (pts.length === 1) {
+          ctx.arc(pts[0].x * sx, pts[0].y * sy, Math.max(1, lw * 0.5), 0, Math.PI * 2);
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.fill();
+        } else {
+          ctx.moveTo(pts[0].x * sx, pts[0].y * sy);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = ((pts[i].x + pts[i + 1].x) * 0.5) * sx;
+            const my = ((pts[i].y + pts[i + 1].y) * 0.5) * sy;
+            ctx.quadraticCurveTo(pts[i].x * sx, pts[i].y * sy, mx, my);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last.x * sx, last.y * sy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function renderStrokeList(ctx, strokes, w, h, stepDensity) {
+        if (!Array.isArray(strokes) || !strokes.length) return;
+        const sx = w / LOGICAL_W;
+        const sy = h / LOGICAL_H;
+        for (let i = 0; i < strokes.length; i++) {
+          const st = strokes[i];
+          if (!st || !st.points || !st.points.length) continue;
+          if (st.tool === 'eraser') drawSmoothLineStroke(ctx, st, sx, sy, true);
+          else if (st.tool === 'highlighter') drawSmoothLineStroke(ctx, st, sx, sy, false);
+          else drawPenRibbon(ctx, st, sx, sy, stepDensity);
+        }
+      }
+
+      // Render into offscreen ink buffer so eraser never cuts holes to transparent/black
+      function renderStrokesToCanvas(canvas, strokes, targetW, targetH) {
+        if (!canvas) return;
+        try {
+          const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+          const w = Math.max(1, Math.round(targetW));
+          const h = Math.max(1, Math.round(targetH));
+          canvas.width = Math.min(1800, Math.round(w * dpr));
+          canvas.height = Math.round(canvas.width * (h / w));
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+          ctx.fillStyle = '#fdfbf7';
+          ctx.fillRect(0, 0, w, h);
+
+          if (!Array.isArray(strokes) || !strokes.length) return;
+          const off = document.createElement('canvas');
+          off.width = canvas.width;
+          off.height = canvas.height;
+          const octx = off.getContext('2d');
+          octx.setTransform(off.width / w, 0, 0, off.height / h, 0, 0);
+          renderStrokeList(octx, strokes, w, h, 3.8);
+          ctx.drawImage(off, 0, 0, w, h);
+        } catch (e) {}
+      }
+
+      /* =========================================================
+         8. DESK UI, SHEETS, GENTLE PIVOT PHYSICS & 3-LEVEL ZOOM
+         ========================================================= */
+      function updateDeskHeader() {
+        const d = getCurrentDesk();
+        document.getElementById('current-desk-label').textContent = d ? d.name : 'โต๊ะ 1';
+      }
+      function updateZoomUI() {
+        document.querySelectorAll('.zoom-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.zoom === state.zoomMode);
+        });
+      }
+      function applyZoomToSheets() {
+        updateZoomUI();
+        const desk = getCurrentDesk();
+        if (!desk) return;
+        state.sheets.forEach(sheet => {
+          if (sheet.folderId || sheet.deskId !== desk.id) return;
+          const el = document.querySelector(`.paper-sheet[data-sheet-id="${sheet.id}"]`);
+          if (!el) return;
+          const r = getDisplayRect(sheet);
+          el.style.left = r.x + 'px';
+          el.style.top = r.y + 'px';
+          el.style.width = r.w + 'px';
+          el.style.height = r.h + 'px';
+        });
+      }
+
+      function renderTrashBin() {
+        const n = state.trash.length;
+        const p1 = document.getElementById('peek-1');
+        const p2 = document.getElementById('peek-2');
+        const p3 = document.getElementById('peek-3');
+        if (p1) p1.classList.toggle('hidden', n < 1);
+        if (p2) p2.classList.toggle('hidden', n < 2);
+        if (p3) p3.classList.toggle('hidden', n < 3);
+        const badge = document.getElementById('trash-badge');
+        if (badge) {
+          badge.textContent = String(n);
+          badge.classList.toggle('hidden', n === 0);
+        }
+      }
+
+      function selectSheet(id) {
+        selectedSheetId = id;
+        document.querySelectorAll('.paper-sheet').forEach(el => {
+          el.classList.toggle('selected', el.dataset.sheetId === id);
+        });
+        document.getElementById('sheet-action-bar').classList.toggle('hidden', !id);
+      }
+
+      function renderSheets(pulseId) {
+        const layer = document.getElementById('papers-layer');
+        layer.innerHTML = '';
+        physicsMap.clear();
+        const desk = getCurrentDesk();
+        if (!desk) return;
+
+        state.sheets.filter(s => !s.folderId && s.deskId === desk.id).forEach(sheet => {
+          const el = document.createElement('div');
+          el.className = 'paper-sheet' +
+            (sheet.dogEar ? ' dog-ear' : '') +
+            (selectedSheetId === sheet.id ? ' selected' : '') +
+            (pulseId === sheet.id ? ' pulse-highlight' : '');
+          el.dataset.sheetId = sheet.id;
+
+          const r = getDisplayRect(sheet);
+          el.style.left = r.x + 'px';
+          el.style.top = r.y + 'px';
+          el.style.width = r.w + 'px';
+          el.style.height = r.h + 'px';
+          el.style.zIndex = String(sheet.zIndex || 1);
+          el.style.transform = `rotate(${sheet.angle || 0}deg)`;
+
+          const cv = document.createElement('canvas');
+          el.appendChild(cv);
+          layer.appendChild(el);
+          renderStrokesToCanvas(cv, sheet.strokes, SHEET_W * 1.4, SHEET_H * 1.4);
+
+          const phys = {
+            sheet, el, isDragging: false,
+            pivotLocal: { x: 0, y: 0 }, lastClient: { x: 0, y: 0 },
+            startClient: { x: 0, y: 0 }, movedDist: 0,
+            vx: 0, vy: 0, omega: 0, lastTap: 0
+          };
+          physicsMap.set(sheet.id, phys);
+          attachSheetEvents(el, sheet, phys);
+        });
+      }
+
+      function attachSheetEvents(el, sheet, phys) {
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+          e.stopPropagation();
+          e.preventDefault();
+
+          const desk = getCurrentDesk();
+          if (desk) {
+            desk.maxZ = (desk.maxZ || 10) + 1;
+            sheet.zIndex = desk.maxZ;
+            el.style.zIndex = String(sheet.zIndex);
+          }
+          selectSheet(sheet.id);
+          soundPick();
+
+          const now = Date.now();
+          if (now - phys.lastTap < 320) {
+            phys.lastTap = 0;
+            openFocusMode(sheet.id);
+            return;
+          }
+          phys.lastTap = now;
+
+          const dr = getDisplayRect(sheet);
+          phys.isDragging = true;
+          phys.startClient = { x: e.clientX, y: e.clientY };
+          phys.lastClient = { x: e.clientX, y: e.clientY };
+          phys.movedDist = 0;
+          phys.pivotLocal = {
+            x: (e.clientX - (dr.x + dr.w / 2)) / dr.scale,
+            y: (e.clientY - (dr.y + dr.h / 2)) / dr.scale
+          };
+          phys.vx = 0; phys.vy = 0; phys.omega = 0;
+          el.classList.add('pivoting');
+          try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!phys.isDragging) return;
+          e.preventDefault();
+          const scale = getZoomScale();
+          const dx = (e.clientX - phys.lastClient.x) / scale;
+          const dy = (e.clientY - phys.lastClient.y) / scale;
+          phys.lastClient = { x: e.clientX, y: e.clientY };
+          phys.movedDist += Math.hypot(e.movementX || dx, e.movementY || dy);
+
+          sheet.x = Math.max(8, Math.min(window.innerWidth - SHEET_W - 8, sheet.x + dx));
+          sheet.y = Math.max(54, Math.min(window.innerHeight - SHEET_H - 8, sheet.y + dy));
+
+          const rx = phys.pivotLocal.x, ry = phys.pivotLocal.y;
+          const rLen = Math.hypot(rx, ry);
+          if (rLen >= CENTER_DEADZONE) {
+            const lever = Math.min(1, (rLen - CENTER_DEADZONE) / 48);
+            const rawTorque = (rx * dy - ry * dx) * TORQUE_GAIN * lever * 26;
+            const dAngle = Math.max(-MAX_OMEGA, Math.min(MAX_OMEGA, rawTorque));
+            sheet.angle = (sheet.angle || 0) + dAngle;
+            phys.omega = Math.max(-MAX_OMEGA, Math.min(MAX_OMEGA, dAngle * 0.35));
+          } else {
+            phys.omega = 0;
+          }
+          phys.vx = dx * 0.22;
+          phys.vy = dy * 0.22;
+
+          const dr = getDisplayRect(sheet);
+          el.style.left = dr.x + 'px';
+          el.style.top = dr.y + 'px';
+          el.style.transform = `rotate(${sheet.angle || 0}deg)`;
+
+          const rackRect = document.getElementById('folder-rack').getBoundingClientRect();
+          document.getElementById('folder-rack').classList.toggle(
+            'drop-target',
+            e.clientX >= rackRect.left - 12 && e.clientX <= rackRect.right + 12 &&
+            e.clientY >= rackRect.top - 12 && e.clientY <= rackRect.bottom + 12
+          );
+          const trashRect = document.getElementById('trash-bin').getBoundingClientRect();
+          document.getElementById('trash-bin').classList.toggle(
+            'drop-target',
+            e.clientX >= trashRect.left - 12 && e.clientX <= trashRect.right + 12 &&
+            e.clientY >= trashRect.top - 12 && e.clientY <= trashRect.bottom + 12
+          );
+        });
+
+        const endDrag = (e) => {
+          if (!phys.isDragging) return;
+          phys.isDragging = false;
+          el.classList.remove('pivoting');
+          document.getElementById('folder-rack').classList.remove('drop-target');
+          document.getElementById('trash-bin').classList.remove('drop-target');
+
+          const tr = document.getElementById('trash-bin').getBoundingClientRect();
+          if (e.clientX >= tr.left - 12 && e.clientX <= tr.right + 12 && e.clientY >= tr.top - 12 && e.clientY <= tr.bottom + 12) {
+            crumpleSheetToTrash(sheet.id);
+            return;
+          }
+          const rr = document.getElementById('folder-rack').getBoundingClientRect();
+          if (e.clientX >= rr.left - 12 && e.clientX <= rr.right + 12 && e.clientY >= rr.top - 12 && e.clientY <= rr.bottom + 12) {
+            saveState();
+            openPickFolderModal(sheet.id);
+            return;
+          }
+          saveState();
+        };
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+      }
+
+      function physicsLoop() {
+        let dirty = false;
+        physicsMap.forEach(p => {
+          if (p.isDragging) return;
+          if (Math.abs(p.vx) < 0.08 && Math.abs(p.vy) < 0.08 && Math.abs(p.omega) < 0.03) {
+            p.vx = 0; p.vy = 0; p.omega = 0;
+            return;
+          }
+          const s = p.sheet;
+          s.x = Math.max(8, Math.min(window.innerWidth - SHEET_W - 8, s.x + p.vx));
+          s.y = Math.max(54, Math.min(window.innerHeight - SHEET_H - 8, s.y + p.vy));
+          s.angle = (s.angle || 0) + Math.max(-MAX_OMEGA, Math.min(MAX_OMEGA, p.omega));
+          p.vx *= LINEAR_DAMPING;
+          p.vy *= LINEAR_DAMPING;
+          p.omega *= ANGULAR_DAMPING;
+          const dr = getDisplayRect(s);
+          p.el.style.left = dr.x + 'px';
+          p.el.style.top = dr.y + 'px';
+          p.el.style.transform = `rotate(${s.angle}deg)`;
+          dirty = true;
+        });
+        if (dirty) saveState();
+        requestAnimationFrame(physicsLoop);
+      }
+
+      function spawnNewSheet() {
+        const desk = getCurrentDesk();
+        if (!desk) return;
+        desk.maxZ = (desk.maxZ || 10) + 1;
+        const sheet = {
+          id: uid('p'),
+          deskId: desk.id,
+          title: '',
+          x: Math.max(120, Math.min(window.innerWidth - SHEET_W - 120, window.innerWidth / 2 - SHEET_W / 2 + (Math.random() - 0.5) * 140)),
+          y: Math.max(140, Math.min(window.innerHeight - SHEET_H - 96, window.innerHeight / 2 - SHEET_H / 2 + (Math.random() - 0.5) * 90)),
+          angle: Math.round((Math.random() * 14 - 7) * 10) / 10,
+          zIndex: desk.maxZ,
+          dogEar: false,
+          folderId: null,
+          strokes: []
+        };
+        state.sheets.push(sheet);
+        soundPick();
+        renderSheets();
+        selectSheet(sheet.id);
+        saveState();
+      }
+
+      function putSheetIntoFolder(sheetId, folderId) {
+        const s = state.sheets.find(x => x.id === sheetId);
+        const f = state.folders.find(x => x.id === folderId);
+        if (!s || !f) return;
+        s.folderId = f.id;
+        if (selectedSheetId === sheetId) selectSheet(null);
+        soundSlip();
+        renderSheets();
+        saveState();
+        showToast(`เก็บเข้า "${f.name}" แล้ว`);
+      }
+
+      function crumpleSheetToTrash(sheetId) {
+        const sheet = state.sheets.find(s => s.id === sheetId);
+        if (!sheet) return;
+        const desk = state.desks.find(d => d.id === sheet.deskId);
+        const el = document.querySelector(`.paper-sheet[data-sheet-id="${sheetId}"]`);
+        soundCrumple();
+
+        const finalize = () => {
+          const idx = state.sheets.findIndex(s => s.id === sheetId);
+          if (idx === -1) return;
+          const [removed] = state.sheets.splice(idx, 1);
+          state.trash.unshift({
+            ...removed,
+            trashedAt: new Date().toISOString(),
+            originalDeskId: removed.deskId,
+            originalDeskName: desk ? desk.name : 'โต๊ะ 1'
+          });
+          if (selectedSheetId === sheetId) selectSheet(null);
+          renderTrashBin();
+          renderSheets();
+          saveState();
+          showToast('ขยำทิ้งลงถังขยะแล้ว (กู้คืนได้)');
+        };
+
+        if (el) {
+          const tr = document.getElementById('trash-bin').getBoundingClientRect();
+          el.classList.add('crumpling');
+          el.style.left = (tr.left + tr.width / 2 - 18) + 'px';
+          el.style.top = (tr.top + tr.height / 2 - 18) + 'px';
+          el.style.transform = 'scale(0.18) rotate(210deg)';
+          setTimeout(finalize, 320);
+        } else {
+          finalize();
+        }
+      }
+
+      /* =========================================================
+         9. FOCUS WRITE MODE (3-LAYER HIGH-DPR CANVAS)
+         ========================================================= */
+      const focusBgCanvas = document.getElementById('focus-bg-canvas');
+      const focusCommittedCanvas = document.getElementById('focus-committed-canvas');
+      const focusLiveCanvas = document.getElementById('focus-live-canvas');
+      let focusCssW = 1, focusCssH = 1, liveRaf = false;
+
+      function sizeFocusCanvases() {
+        const r = document.getElementById('focus-sheet-frame').getBoundingClientRect();
+        focusCssW = Math.max(1, Math.round(r.width));
+        focusCssH = Math.max(1, Math.round(r.height));
+        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+        const bw = Math.min(2000, Math.round(focusCssW * dpr));
+        const bh = Math.round(bw * (focusCssH / focusCssW));
+        [focusBgCanvas, focusCommittedCanvas, focusLiveCanvas].forEach(cv => {
+          cv.width = bw;
+          cv.height = bh;
+          const ctx = cv.getContext('2d');
+          ctx.setTransform(bw / focusCssW, 0, 0, bh / focusCssH, 0, 0);
+        });
+      }
+
+      function renderFocusBg() {
+        const ctx = focusBgCanvas.getContext('2d');
+        ctx.fillStyle = '#fdfbf7';
+        ctx.fillRect(0, 0, focusCssW, focusCssH);
+        if (showGuideLines) {
+          ctx.strokeStyle = 'rgba(120, 140, 175, 0.24)';
+          ctx.lineWidth = 1;
+          const step = Math.max(24, Math.round(focusCssH / 28));
+          ctx.beginPath();
+          for (let y = step * 2; y < focusCssH - step; y += step) {
+            ctx.moveTo(24, y + 0.5);
+            ctx.lineTo(focusCssW - 24, y + 0.5);
+          }
+          ctx.stroke();
+        }
+      }
+
+      function renderFocusCommitted() {
+        const ctx = focusCommittedCanvas.getContext('2d');
+        ctx.clearRect(0, 0, focusCssW, focusCssH);
+        const s = state.sheets.find(x => x.id === focusSheetId);
+        if (s) renderStrokeList(ctx, s.strokes, focusCssW, focusCssH, 1.8);
+      }
+
+      function clearFocusLive() {
+        focusLiveCanvas.getContext('2d').clearRect(0, 0, focusCssW, focusCssH);
+      }
+
+      function scheduleLiveRedraw() {
+        if (liveRaf) return;
+        liveRaf = true;
+        requestAnimationFrame(() => {
+          liveRaf = false;
+          clearFocusLive();
+          if (!activeStroke || activeStroke.tool === 'eraser') return;
+          const ctx = focusLiveCanvas.getContext('2d');
+          const sx = focusCssW / LOGICAL_W;
+          const sy = focusCssH / LOGICAL_H;
+          if (activeStroke.tool === 'highlighter') drawSmoothLineStroke(ctx, activeStroke, sx, sy, false);
+          else drawPenRibbon(ctx, activeStroke, sx, sy, 1.8);
+        });
+      }
+
+      function openFocusMode(sheetId) {
+        const s = state.sheets.find(x => x.id === sheetId);
+        if (!s) return;
+        focusSheetId = sheetId;
+        redoStack = [];
+        document.getElementById('focus-hidden-name').value = s.title || '';
+        document.getElementById('focus-dogear').textContent = s.dogEar ? 'ยกเลิกพับมุม' : 'พับมุม';
+        document.getElementById('focus-clear-confirm').classList.add('hidden');
+        document.getElementById('focus-overlay').classList.remove('hidden');
+        requestAnimationFrame(() => {
+          sizeFocusCanvases();
+          renderFocusBg();
+          renderFocusCommitted();
+          clearFocusLive();
+        });
+      }
+
+      function closeFocusMode() {
+        if (focusSheetId) {
+          const s = state.sheets.find(x => x.id === focusSheetId);
+          if (s) s.title = document.getElementById('focus-hidden-name').value.trim();
+        }
+        focusSheetId = null;
+        isDrawing = false;
+        activeStroke = null;
+        activePointerId = null;
+        document.getElementById('focus-overlay').classList.add('hidden');
+        renderSheets();
+        saveState();
+      }
+
+      function focusPt(e) {
+        const r = focusLiveCanvas.getBoundingClientRect();
+        return {
+          x: ((e.clientX - r.left) / r.width) * LOGICAL_W,
+          y: ((e.clientY - r.top) / r.height) * LOGICAL_H,
+          p: e.pointerType === 'pen' ? Math.max(0.08, Math.min(1.0, e.pressure || 0.5)) : 0.5
+        };
+      }
+
+      focusLiveCanvas.addEventListener('pointerdown', (e) => {
+        if (!focusSheetId) return;
+        if (!allowFingerDraw && e.pointerType === 'touch') return;
+        e.preventDefault();
+        const s = state.sheets.find(x => x.id === focusSheetId);
+        if (!s) return;
+        isDrawing = true;
+        activePointerId = e.pointerId;
+        redoStack = [];
+        activeStroke = {
+          tool: focusTool,
+          color: focusColor,
+          size: focusSize,
+          isPen: e.pointerType === 'pen',
+          points: [focusPt(e)]
+        };
+        s.strokes.push(activeStroke);
+        if (focusTool === 'eraser') {
+          drawSmoothLineStroke(focusCommittedCanvas.getContext('2d'), activeStroke, focusCssW / LOGICAL_W, focusCssH / LOGICAL_H, true);
+        } else {
+          scheduleLiveRedraw();
+        }
+        try { focusLiveCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+
+      focusLiveCanvas.addEventListener('pointermove', (e) => {
+        if (!isDrawing || e.pointerId !== activePointerId || !activeStroke) return;
+        e.preventDefault();
+        const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+        const list = evs && evs.length ? evs : [e];
+        let added = false;
+        for (let i = 0; i < list.length; i++) {
+          const np = focusPt(list[i]);
+          const prev = activeStroke.points[activeStroke.points.length - 1];
+          if (!prev || Math.hypot(np.x - prev.x, np.y - prev.y) >= 0.25 || Math.abs(np.p - prev.p) > 0.03) {
+            activeStroke.points.push(np);
+            added = true;
+          }
+        }
+        if (!added) return;
+        if (activeStroke.tool === 'eraser') {
+          drawSmoothLineStroke(focusCommittedCanvas.getContext('2d'), activeStroke, focusCssW / LOGICAL_W, focusCssH / LOGICAL_H, true);
+        } else {
+          scheduleLiveRedraw();
+        }
+      });
+
+      const endFocusDraw = (e) => {
+        if (!isDrawing || e.pointerId !== activePointerId) return;
+        isDrawing = false;
+        try { focusLiveCanvas.releasePointerCapture(e.pointerId); } catch (err) {}
+        activeStroke = null;
+        activePointerId = null;
+        clearFocusLive();
+        renderFocusCommitted();
+        saveState();
+      };
+      focusLiveCanvas.addEventListener('pointerup', endFocusDraw);
+      focusLiveCanvas.addEventListener('pointercancel', endFocusDraw);
+
+      /* =========================================================
+         10. MODALS: FOLDER, PICKER, DESKS, SEARCH, TRASH
+         ========================================================= */
+      function renderNewFolderColorDots() {
+        const wrap = document.getElementById('new-folder-colors');
+        wrap.innerHTML = '';
+        FOLDER_COLORS.forEach(c => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'fcolor-dot' + (c === newFolderColor ? ' active' : '');
+          b.style.background = c;
+          b.addEventListener('click', () => {
+            newFolderColor = c;
+            renderNewFolderColorDots();
+          });
+          wrap.appendChild(b);
+        });
+      }
+
+      function openPickFolderModal(sheetId) {
+        if (!sheetId) return;
+        pendingFolderSheetId = sheetId;
+        document.getElementById('pick-new-folder-name').value = '';
+        const list = document.getElementById('pick-folder-list');
+        list.innerHTML = '';
+        state.folders.forEach(f => {
+          const count = state.sheets.filter(s => s.folderId === f.id).length;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ui-btn';
+          btn.style.cssText = 'width:100%;justify-content:space-between;margin-bottom:8px;';
+          btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:8px;"><span class="folder-dot" style="background:${f.color}"></span><span>${escapeHtml(f.name)}</span></span><span style="font-size:11px;color:#a1a1aa;">${count} แผ่น</span>`;
+          btn.addEventListener('click', () => {
+            putSheetIntoFolder(pendingFolderSheetId, f.id);
+            document.getElementById('pick-folder-modal').classList.add('hidden');
+            if (!document.getElementById('folder-modal').classList.contains('hidden')) renderFolderModal();
+          });
+          list.appendChild(btn);
+        });
+        document.getElementById('pick-folder-modal').classList.remove('hidden');
+      }
+
+      function openFolderModal(folderId) {
+        if (folderId) activeFolderId = folderId;
+        if (!state.folders.some(f => f.id === activeFolderId) && state.folders[0]) activeFolderId = state.folders[0].id;
+        document.getElementById('folder-delete-confirm').classList.add('hidden');
+        renderNewFolderColorDots();
+        renderFolderModal();
+        document.getElementById('folder-modal').classList.remove('hidden');
+      }
+
+      function renderFolderModal() {
+        const tabs = document.getElementById('folder-tabs');
+        tabs.innerHTML = '';
+        state.folders.forEach(f => {
+          const count = state.sheets.filter(s => s.folderId === f.id).length;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'folder-tab' + (f.id === activeFolderId ? ' active' : '');
+          btn.innerHTML = `<span class="folder-dot" style="background:${f.color}"></span><span>${escapeHtml(f.name)} (${count})</span>`;
+          btn.addEventListener('click', () => {
+            activeFolderId = f.id;
+            document.getElementById('folder-delete-confirm').classList.add('hidden');
+            renderFolderModal();
+          });
+          tabs.appendChild(btn);
+        });
+
+        const folder = state.folders.find(f => f.id === activeFolderId);
+        document.getElementById('folder-modal-title').textContent = folder ? `แฟ้ม: ${folder.name}` : 'แฟ้มเอกสาร';
+        document.getElementById('folder-rename-input').value = folder ? folder.name : '';
+
+        const sheets = state.sheets.filter(s => s.folderId === activeFolderId);
+        const grid = document.getElementById('folder-sheets-grid');
+        grid.innerHTML = '';
+
+        if (!sheets.length) {
+          grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#a1a1aa;padding:28px 10px;font-size:13px;">ยังไม่มีกระดาษในแฟ้มนี้ — ลากกระดาษมาวางที่ชั้นแฟ้มมุมขวาบนได้เลย</div>';
+        } else {
+          sheets.forEach(sheet => {
+            const card = document.createElement('div');
+            card.className = 'preview-card';
+            const mini = document.createElement('div');
+            mini.className = 'mini-a4';
+            const cv = document.createElement('canvas');
+            mini.appendChild(cv);
+
+            const name = document.createElement('div');
+            name.style.cssText = 'font-size:12px;font-weight:600;color:#e4e4e7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            name.textContent = sheet.title || 'ไม่มีชื่อ';
+
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;';
+            const bDesk = document.createElement('button');
+            bDesk.type = 'button'; bDesk.className = 'ui-btn amber';
+            bDesk.style.cssText = 'flex:1;min-height:30px;padding:0 6px;font-size:11px;';
+            bDesk.textContent = 'ดึงกลับมาโต๊ะ';
+            bDesk.addEventListener('click', () => {
+              const d = getCurrentDesk();
+              sheet.folderId = null; sheet.deskId = d.id; sheet.zIndex = ++d.maxZ;
+              renderFolderModal(); renderSheets(sheet.id); saveState();
+              showToast('ดึงกระดาษกลับมาบนโต๊ะแล้ว');
+            });
+            const bMove = document.createElement('button');
+            bMove.type = 'button'; bMove.className = 'ui-btn';
+            bMove.style.cssText = 'min-height:30px;padding:0 8px;font-size:11px;';
+            bMove.textContent = 'ย้าย';
+            bMove.addEventListener('click', () => openPickFolderModal(sheet.id));
+            const bTrash = document.createElement('button');
+            bTrash.type = 'button'; bTrash.className = 'ui-btn danger';
+            bTrash.style.cssText = 'min-height:30px;padding:0 8px;font-size:11px;';
+            bTrash.textContent = 'ขยำทิ้ง';
+            bTrash.addEventListener('click', () => {
+              crumpleSheetToTrash(sheet.id);
+              renderFolderModal();
+            });
+
+            row.append(bDesk, bMove, bTrash);
+            card.append(mini, name, row);
+            grid.appendChild(card);
+            requestAnimationFrame(() => renderStrokesToCanvas(cv, sheet.strokes, 160, 226));
+          });
+        }
+
+        const btnToDesk = document.getElementById('btn-folder-to-desk');
+        btnToDesk.textContent = `เปิดเป็นโต๊ะใหม่ด้วย ${sheets.length} แผ่นนี้`;
+        btnToDesk.disabled = sheets.length === 0;
+      }
+
+      function renderDeskModal() {
+        const list = document.getElementById('desk-list');
+        list.innerHTML = '';
+        state.desks.forEach(d => {
+          const count = state.sheets.filter(s => !s.folderId && s.deskId === d.id).length;
+          const row = document.createElement('div');
+          row.className = 'list-row';
+          row.style.borderColor = d.id === state.currentDeskId ? '#fbbf24' : 'rgba(255,255,255,0.08)';
+
+          const info = document.createElement('div');
+          info.style.cssText = 'flex:1;min-width:120px;cursor:pointer;';
+          info.innerHTML = `<div style="font-size:14px;font-weight:700;color:#fafafa;">${escapeHtml(d.name)}</div><div style="font-size:11px;color:#a1a1aa;">${count} แผ่นบนโต๊ะ</div>`;
+          info.addEventListener('click', () => {
+            state.currentDeskId = d.id;
+            updateDeskHeader(); renderSheets(); selectSheet(null);
+            document.getElementById('desk-modal').classList.add('hidden');
+            saveState();
+          });
+
+          const acts = document.createElement('div');
+          acts.style.cssText = 'display:flex;gap:6px;align-items:center;';
+
+          const bRename = document.createElement('button');
+          bRename.type = 'button'; bRename.className = 'ui-btn';
+          bRename.style.cssText = 'min-height:32px;padding:0 10px;font-size:12px;';
+          bRename.textContent = 'เปลี่ยนชื่อ';
+          bRename.addEventListener('click', () => {
+            info.innerHTML = '';
+            const inp = document.createElement('input');
+            inp.type = 'text'; inp.className = 'ui-input'; inp.value = d.name;
+            inp.setAttribute('enterkeyhint', 'done');
+            const bSave = document.createElement('button');
+            bSave.type = 'button'; bSave.className = 'ui-btn amber';
+            bSave.style.cssText = 'min-height:32px;padding:0 10px;font-size:12px;';
+            bSave.textContent = 'บันทึก';
+            const bCancel = document.createElement('button');
+            bCancel.type = 'button'; bCancel.className = 'ui-btn';
+            bCancel.style.cssText = 'min-height:32px;padding:0 10px;font-size:12px;';
+            bCancel.textContent = 'ยกเลิก';
+            const commit = () => {
+              const v = inp.value.trim();
+              if (v) d.name = v;
+              inp.blur();
+              updateDeskHeader(); renderDeskModal(); saveState();
+            };
+            bSave.addEventListener('click', commit);
+            bCancel.addEventListener('click', () => renderDeskModal());
+            inp.addEventListener('keydown', (ev) => {
+              if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
+              else if (ev.key === 'Escape') renderDeskModal();
+            });
+            info.appendChild(inp);
+            acts.innerHTML = '';
+            acts.append(bSave, bCancel);
+            inp.focus();
+          });
+          acts.appendChild(bRename);
+
+          if (state.desks.length > 1) {
+            const bDel = document.createElement('button');
+            bDel.type = 'button'; bDel.className = 'ui-btn danger';
+            bDel.style.cssText = 'min-height:32px;padding:0 10px;font-size:12px;';
+            bDel.textContent = 'ลบ';
+            bDel.addEventListener('click', () => {
+              acts.innerHTML = '';
+              const bYes = document.createElement('button');
+              bYes.type = 'button'; bYes.className = 'ui-btn danger';
+              bYes.style.cssText = 'min-height:32px;padding:0 10px;font-size:12px;';
+              bYes.textContent = 'ยืนยันลบ';
+              const bNo = document.createElement('button');
+              bNo.type = 'button'; bNo.className = 'ui-btn';
+              bNo.style.cssText = 'min-height:32px;padding:0 10px;font-size:12px;';
+              bNo.textContent = 'ยกเลิก';
+              bYes.addEventListener('click', () => {
+                state.sheets.filter(s => !s.folderId && s.deskId === d.id).forEach(s => {
+                  state.trash.unshift({ ...s, trashedAt: new Date().toISOString(), originalDeskId: d.id, originalDeskName: d.name });
+                });
+                state.sheets = state.sheets.filter(s => !(!s.folderId && s.deskId === d.id));
+                state.desks = state.desks.filter(x => x.id !== d.id);
+                if (state.currentDeskId === d.id) state.currentDeskId = state.desks[0].id;
+                updateDeskHeader(); renderTrashBin(); renderSheets(); renderDeskModal(); saveState();
+                showToast('ลบโต๊ะแล้ว (กระดาษถูกย้ายลงถังขยะ)');
+              });
+              bNo.addEventListener('click', () => renderDeskModal());
+              acts.append(bYes, bNo);
+            });
+            acts.appendChild(bDel);
+          }
+
+          row.append(info, acts);
+          list.appendChild(row);
+        });
+      }
+
+      function renderSearchResults() {
+        const q = document.getElementById('search-input').value.trim().toLowerCase();
+        const out = document.getElementById('search-results');
+        out.innerHTML = '';
+        const matches = state.sheets.filter(s => (s.title || '').toLowerCase().includes(q) && (q === '' ? !!s.title : true));
+        if (!matches.length) {
+          out.innerHTML = '<div style="text-align:center;color:#a1a1aa;padding:24px 8px;font-size:13px;">ไม่พบกระดาษที่ตรงกับคำค้นหา</div>';
+          return;
+        }
+        matches.forEach(s => {
+          const row = document.createElement('div');
+          row.className = 'list-row';
+          row.style.cursor = 'pointer';
+          const loc = s.folderId
+            ? `ในแฟ้ม: ${(state.folders.find(x => x.id === s.folderId) || {}).name || ''}`
+            : `บนโต๊ะ: ${(state.desks.find(x => x.id === s.deskId) || {}).name || ''}`;
+          row.innerHTML = `<div><div style="font-size:14px;font-weight:700;color:#fafafa;">${escapeHtml(s.title || 'ไม่มีชื่อ')}</div><div style="font-size:11px;color:#fcd34d;">${escapeHtml(loc)}</div></div><span style="color:#a1a1aa;">›</span>`;
+          row.addEventListener('click', () => {
+            document.getElementById('search-modal').classList.add('hidden');
+            if (s.folderId) {
+              openFolderModal(s.folderId);
+            } else {
+              state.currentDeskId = s.deskId;
+              updateDeskHeader(); renderSheets(s.id); selectSheet(s.id); saveState();
+            }
+          });
+          out.appendChild(row);
+        });
+      }
+
+      function renderTrashModal() {
+        const grid = document.getElementById('trash-grid');
+        grid.innerHTML = '';
+        if (!state.trash.length) {
+          grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#a1a1aa;padding:32px 10px;font-size:13px;">ถังขยะว่างเปล่า</div>';
+        } else {
+          state.trash.forEach((item, idx) => {
+            const card = document.createElement('div');
+            card.className = 'preview-card';
+            const mini = document.createElement('div');
+            mini.className = 'mini-a4';
+            const cv = document.createElement('canvas');
+            mini.appendChild(cv);
+
+            const meta = document.createElement('div');
+            meta.innerHTML = `<div style="font-size:12px;font-weight:700;color:#f4f4f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.title || 'ไม่มีชื่อ')}</div><div style="font-size:10px;color:#a1a1aa;">จาก: ${escapeHtml(item.originalDeskName || 'โต๊ะ 1')} · ${formatThaiTime(item.trashedAt)}</div>`;
+
+            const btns = document.createElement('div');
+            btns.style.cssText = 'display:flex;gap:4px;';
+            const bRes = document.createElement('button');
+            bRes.type = 'button'; bRes.className = 'ui-btn amber';
+            bRes.style.cssText = 'flex:1;min-height:30px;padding:0 6px;font-size:11px;';
+            bRes.textContent = 'กู้คืน';
+            bRes.addEventListener('click', () => {
+              const [res] = state.trash.splice(idx, 1);
+              const td = state.desks.find(d => d.id === res.originalDeskId) || getCurrentDesk();
+              res.deskId = td.id; res.folderId = null; res.zIndex = ++td.maxZ;
+              delete res.trashedAt; delete res.originalDeskId; delete res.originalDeskName;
+              state.sheets.push(res);
+              renderTrashBin(); renderTrashModal(); renderSheets(res.id); saveState();
+              showToast('กู้คืนกระดาษกลับสู่โต๊ะแล้ว');
+            });
+            const bDel = document.createElement('button');
+            bDel.type = 'button'; bDel.className = 'ui-btn danger';
+            bDel.style.cssText = 'min-height:30px;padding:0 8px;font-size:11px;';
+            bDel.textContent = 'ลบถาวร';
+            bDel.addEventListener('click', () => {
+              state.trash.splice(idx, 1);
+              renderTrashBin(); renderTrashModal(); saveState();
+            });
+            btns.append(bRes, bDel);
+            card.append(mini, meta, btns);
+            grid.appendChild(card);
+            requestAnimationFrame(() => renderStrokesToCanvas(cv, item.strokes, 160, 226));
+          });
+        }
+        document.getElementById('btn-trash-restore-all').disabled = !state.trash.length;
+        document.getElementById('btn-trash-empty').disabled = !state.trash.length;
+      }
+
+      /* =========================================================
+         11. BIND ALL UI EVENTS
+         ========================================================= */
+      function resetAllAppData() {
+        clearPinHash();
+        lsDel(STATE_KEY);
+        memState = null;
+        openIDB().then(db => {
+          try { db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).delete(IDB_KEY); } catch (e) {}
+        }).catch(() => {});
+        state = createDefaultState();
+        document.getElementById('settings-modal').classList.add('hidden');
+        document.getElementById('reset-all-confirm').classList.add('hidden');
+        document.getElementById('pin-reset-confirm').classList.add('hidden');
+        updateDeskHeader();
+        updateZoomUI();
+        applyWoodTheme();
+        renderTrashBin();
+        renderSheets();
+        openPinOverlay('setup_1');
+        showToast('รีเซ็ตข้อมูลทั้งหมดเรียบร้อยแล้ว');
+      }
+
+      function bindUIEvents() {
+        document.getElementById('desk-viewport').addEventListener('pointerdown', (e) => {
+          if (e.target === e.currentTarget || e.target.id === 'papers-layer') selectSheet(null);
+        });
+
+        document.getElementById('btn-desk-switcher').addEventListener('click', () => {
+          renderDeskModal();
+          document.getElementById('desk-modal').classList.remove('hidden');
+        });
+        document.getElementById('paper-stack').addEventListener('click', spawnNewSheet);
+        document.getElementById('folder-rack').addEventListener('click', () => openFolderModal());
+
+        document.querySelectorAll('.zoom-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!ZOOM_LEVELS[btn.dataset.zoom]) return;
+            state.zoomMode = btn.dataset.zoom;
+            applyZoomToSheets();
+            saveState();
+          });
+        });
+
+        document.getElementById('btn-search').addEventListener('click', () => {
+          document.getElementById('search-input').value = '';
+          renderSearchResults();
+          document.getElementById('search-modal').classList.remove('hidden');
+          setTimeout(() => document.getElementById('search-input').focus(), 80);
+        });
+        document.getElementById('search-input').addEventListener('input', renderSearchResults);
+
+        document.getElementById('btn-settings').addEventListener('click', () => {
+          document.getElementById('sound-status-text').textContent = state.soundEnabled ? 'เปิด' : 'ปิด';
+          document.getElementById('import-confirm').classList.add('hidden');
+          document.getElementById('reset-all-confirm').classList.add('hidden');
+          document.getElementById('settings-modal').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-lock').addEventListener('click', () => {
+          openPinOverlay(getPinHash() ? 'unlock' : 'setup_1');
+        });
+
+        // Selection bar
+        document.getElementById('act-write').addEventListener('click', () => { if (selectedSheetId) openFocusMode(selectedSheetId); });
+        document.getElementById('act-dogear').addEventListener('click', () => {
+          const s = state.sheets.find(x => x.id === selectedSheetId);
+          if (!s) return;
+          s.dogEar = !s.dogEar; renderSheets(); saveState();
+        });
+        document.getElementById('act-folder').addEventListener('click', () => { if (selectedSheetId) openPickFolderModal(selectedSheetId); });
+        document.getElementById('act-trash').addEventListener('click', () => { if (selectedSheetId) crumpleSheetToTrash(selectedSheetId); });
+
+        // Trash modal
+        document.getElementById('trash-bin').addEventListener('click', () => {
+          document.getElementById('trash-empty-confirm').classList.add('hidden');
+          renderTrashModal();
+          document.getElementById('trash-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-trash-restore-all').addEventListener('click', () => {
+          const desk = getCurrentDesk();
+          while (state.trash.length) {
+            const it = state.trash.pop();
+            const td = state.desks.find(d => d.id === it.originalDeskId) || desk;
+            it.deskId = td.id; it.folderId = null; it.zIndex = ++td.maxZ;
+            delete it.trashedAt; delete it.originalDeskId; delete it.originalDeskName;
+            state.sheets.push(it);
+          }
+          renderTrashBin(); renderTrashModal(); renderSheets(); saveState();
+          showToast('กู้คืนกระดาษทั้งหมดแล้ว');
+        });
+        document.getElementById('btn-trash-empty').addEventListener('click', () => {
+          if (!state.trash.length) return;
+          document.getElementById('trash-empty-confirm').classList.remove('hidden');
+        });
+        document.getElementById('trash-empty-no').addEventListener('click', () => {
+          document.getElementById('trash-empty-confirm').classList.add('hidden');
+        });
+        document.getElementById('trash-empty-yes').addEventListener('click', () => {
+          state.trash = [];
+          document.getElementById('trash-empty-confirm').classList.add('hidden');
+          renderTrashBin(); renderTrashModal(); saveState();
+          showToast('เทถังขยะเรียบร้อยแล้ว');
+        });
+
+        // Generic close buttons
+        document.querySelectorAll('[data-close]').forEach(btn => {
+          btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.add('hidden'));
+        });
+
+        // Quick folder picker create & file
+        document.getElementById('btn-pick-create-folder').addEventListener('click', () => {
+          const inp = document.getElementById('pick-new-folder-name');
+          const name = inp.value.trim() || `แฟ้ม ${state.folders.length + 1}`;
+          const nf = { id: uid('f'), name, color: FOLDER_COLORS[state.folders.length % FOLDER_COLORS.length] };
+          state.folders.push(nf);
+          inp.value = ''; inp.blur();
+          if (pendingFolderSheetId) putSheetIntoFolder(pendingFolderSheetId, nf.id);
+          document.getElementById('pick-folder-modal').classList.add('hidden');
+        });
+
+        // Folder modal actions
+        document.getElementById('btn-new-folder').addEventListener('click', () => {
+          const inp = document.getElementById('new-folder-name');
+          const name = inp.value.trim() || `แฟ้ม ${state.folders.length + 1}`;
+          const nf = { id: uid('f'), name, color: newFolderColor };
+          state.folders.push(nf); activeFolderId = nf.id;
+          inp.value = ''; inp.blur();
+          renderFolderModal(); saveState(); showToast(`สร้างแฟ้ม "${name}" แล้ว`);
+        });
+        document.getElementById('new-folder-name').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-new-folder').click(); }
+        });
+        document.getElementById('btn-rename-folder').addEventListener('click', () => {
+          const f = state.folders.find(x => x.id === activeFolderId);
+          const v = document.getElementById('folder-rename-input').value.trim();
+          if (!f || !v) return;
+          f.name = v; renderFolderModal(); saveState(); showToast('เปลี่ยนชื่อแฟ้มแล้ว');
+        });
+        document.getElementById('folder-rename-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-rename-folder').click(); e.target.blur(); }
+        });
+        document.getElementById('btn-delete-folder').addEventListener('click', () => {
+          if (state.folders.length <= 1) { showToast('ต้องมีอย่างน้อย 1 แฟ้ม'); return; }
+          document.getElementById('folder-delete-confirm').classList.remove('hidden');
+        });
+        document.getElementById('folder-delete-no').addEventListener('click', () => {
+          document.getElementById('folder-delete-confirm').classList.add('hidden');
+        });
+        document.getElementById('folder-delete-yes').addEventListener('click', () => {
+          const f = state.folders.find(x => x.id === activeFolderId);
+          document.getElementById('folder-delete-confirm').classList.add('hidden');
+          if (!f || state.folders.length <= 1) return;
+          const d = getCurrentDesk();
+          state.sheets.filter(s => s.folderId === f.id).forEach(s => { s.folderId = null; s.deskId = d.id; });
+          state.folders = state.folders.filter(x => x.id !== f.id);
+          activeFolderId = state.folders[0].id;
+          renderFolderModal(); renderSheets(); saveState();
+          showToast('ลบแฟ้มแล้ว กระดาษกลับไปที่โต๊ะ');
+        });
+        document.getElementById('btn-folder-to-desk').addEventListener('click', () => {
+          const folder = state.folders.find(f => f.id === activeFolderId);
+          const sheets = state.sheets.filter(s => s.folderId === activeFolderId);
+          if (!folder || !sheets.length) return;
+          const nd = { id: uid('desk'), name: folder.name, maxZ: 10 };
+          state.desks.push(nd);
+          const cols = Math.min(5, Math.max(2, Math.ceil(Math.sqrt(sheets.length))));
+          const startX = Math.max(140, window.innerWidth / 2 - ((cols - 1) * 124 + SHEET_W) / 2);
+          const startY = 170;
+          sheets.forEach((s, i) => {
+            s.folderId = null; s.deskId = nd.id;
+            s.x = Math.min(window.innerWidth - SHEET_W - 120, startX + (i % cols) * 124);
+            s.y = Math.min(window.innerHeight - SHEET_H - 90, startY + Math.floor(i / cols) * 158);
+            s.angle = Math.round((Math.random() * 8 - 4) * 10) / 10;
+            s.zIndex = ++nd.maxZ;
+          });
+          state.currentDeskId = nd.id;
+          document.getElementById('folder-modal').classList.add('hidden');
+          updateDeskHeader(); renderSheets(); selectSheet(null); saveState();
+          showToast(`เปิดโต๊ะ "${nd.name}" ด้วย ${sheets.length} แผ่นแล้ว`);
+        });
+
+        // Create desk
+        document.getElementById('btn-create-desk').addEventListener('click', () => {
+          const inp = document.getElementById('new-desk-name');
+          const name = inp.value.trim() || `โต๊ะ ${state.desks.length + 1}`;
+          const nd = { id: uid('desk'), name, maxZ: 10 };
+          state.desks.push(nd); state.currentDeskId = nd.id;
+          inp.value = ''; inp.blur();
+          updateDeskHeader(); renderSheets(); selectSheet(null);
+          document.getElementById('desk-modal').classList.add('hidden');
+          saveState(); showToast(`สร้าง "${name}" แล้ว`);
+        });
+        document.getElementById('new-desk-name').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-create-desk').click(); }
+        });
+
+        // Focus mode controls
+        document.getElementById('focus-topbar').addEventListener('pointerdown', e => e.stopPropagation());
+        document.getElementById('focus-palette').addEventListener('pointerdown', e => e.stopPropagation());
+        document.getElementById('focus-hidden-name').addEventListener('input', (e) => {
+          const s = state.sheets.find(x => x.id === focusSheetId);
+          if (s) { s.title = e.target.value; saveState(); }
+        });
+        document.getElementById('focus-hidden-name').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+        });
+        document.getElementById('focus-done').addEventListener('click', closeFocusMode);
+        document.getElementById('focus-folder').addEventListener('click', () => {
+          const id = focusSheetId; closeFocusMode();
+          if (id) openPickFolderModal(id);
+        });
+        document.getElementById('focus-dogear').addEventListener('click', () => {
+          const s = state.sheets.find(x => x.id === focusSheetId);
+          if (!s) return;
+          s.dogEar = !s.dogEar;
+          document.getElementById('focus-dogear').textContent = s.dogEar ? 'ยกเลิกพับมุม' : 'พับมุม';
+          saveState();
+        });
+        document.getElementById('focus-trash').addEventListener('click', () => {
+          const id = focusSheetId; closeFocusMode();
+          if (id) crumpleSheetToTrash(id);
+        });
+        document.getElementById('focus-undo').addEventListener('click', () => {
+          const s = state.sheets.find(x => x.id === focusSheetId);
+          if (!s || !s.strokes.length) return;
+          redoStack.push(s.strokes.pop());
+          renderFocusCommitted(); saveState();
+        });
+        document.getElementById('focus-redo').addEventListener('click', () => {
+          const s = state.sheets.find(x => x.id === focusSheetId);
+          if (!s || !redoStack.length) return;
+          s.strokes.push(redoStack.pop());
+          renderFocusCommitted(); saveState();
+        });
+        document.getElementById('focus-clear').addEventListener('click', () => {
+          const s = state.sheets.find(x => x.id === focusSheetId);
+          if (!s || !s.strokes.length) return;
+          document.getElementById('focus-clear-confirm').classList.remove('hidden');
+        });
+        document.getElementById('focus-clear-no').addEventListener('click', () => {
+          document.getElementById('focus-clear-confirm').classList.add('hidden');
+        });
+        document.getElementById('focus-clear-yes').addEventListener('click', () => {
+          const s = state.sheets.find(x => x.id === focusSheetId);
+          document.getElementById('focus-clear-confirm').classList.add('hidden');
+          if (!s) return;
+          s.strokes = []; redoStack = [];
+          renderFocusCommitted(); saveState();
+          showToast('ล้างหน้ากระดาษแล้ว');
+        });
+        document.getElementById('focus-guide-toggle').addEventListener('click', (e) => {
+          showGuideLines = !showGuideLines;
+          e.currentTarget.classList.toggle('active', showGuideLines);
+          renderFocusBg();
+        });
+        document.getElementById('focus-input-mode').addEventListener('click', (e) => {
+          allowFingerDraw = !allowFingerDraw;
+          e.currentTarget.classList.toggle('active', allowFingerDraw);
+          e.currentTarget.textContent = allowFingerDraw ? 'ปากกา+นิ้ว' : 'เฉพาะปากกา';
+        });
+        document.getElementById('focus-size-slider').addEventListener('input', (e) => {
+          focusSize = parseFloat(e.target.value) || 4.5;
+        });
+        document.querySelectorAll('#focus-palette [data-tool]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            focusTool = btn.dataset.tool;
+            document.querySelectorAll('#focus-palette [data-tool]').forEach(b => b.classList.toggle('active', b === btn));
+          });
+        });
+        document.querySelectorAll('#focus-palette [data-color]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            focusColor = btn.dataset.color;
+            document.querySelectorAll('#focus-palette [data-color]').forEach(b => b.classList.toggle('active', b === btn));
+          });
+        });
+
+        // Settings
+        document.querySelectorAll('.wood-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.woodStyle = btn.dataset.wood;
+            applyWoodTheme(); saveState(); showToast('เปลี่ยนลายโต๊ะไม้แล้ว');
+          });
+        });
+        document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          document.getElementById('sound-status-text').textContent = state.soundEnabled ? 'เปิด' : 'ปิด';
+          saveState();
+        });
+        document.getElementById('btn-change-pin').addEventListener('click', () => {
+          document.getElementById('settings-modal').classList.add('hidden');
+          openPinOverlay('change_old');
+        });
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          try {
+            const payload = { version: 2, pinHash: getPinHash(), state };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `desknote-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a); a.click(); a.remove();
+            URL.revokeObjectURL(url);
+            showToast('ส่งออกไฟล์ .json แล้ว');
+          } catch (e) { showToast('ส่งออกไฟล์ไม่สำเร็จ'); }
+        });
+        document.getElementById('btn-import-json').addEventListener('click', () => {
+          document.getElementById('import-file-input').click();
+        });
+        document.getElementById('import-file-input').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const raw = JSON.parse(String(reader.result));
+              const importedState = raw.state ? raw.state : raw;
+              const norm = normalizeLoadedState(importedState);
+              if (!norm) { showToast('รูปแบบไฟล์ไม่ถูกต้อง'); return; }
+              pendingImportState = { state: norm, pinHash: raw.pinHash || null };
+              document.getElementById('import-confirm-text').textContent = `พบ ${norm.desks.length} โต๊ะ, ${norm.sheets.length} แผ่น — ต้องการนำเข้าหรือไม่?`;
+              document.getElementById('import-confirm').classList.remove('hidden');
+            } catch (err) { showToast('อ่านไฟล์ JSON ไม่ได้'); }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+        document.getElementById('import-no').addEventListener('click', () => {
+          pendingImportState = null;
+          document.getElementById('import-confirm').classList.add('hidden');
+        });
+        document.getElementById('import-yes').addEventListener('click', () => {
+          if (!pendingImportState) return;
+          state = pendingImportState.state;
+          if (pendingImportState.pinHash) setPinHash(pendingImportState.pinHash);
+          pendingImportState = null;
+          document.getElementById('import-confirm').classList.add('hidden');
+          document.getElementById('settings-modal').classList.add('hidden');
+          updateDeskHeader(); updateZoomUI(); applyWoodTheme(); renderTrashBin(); renderSheets(); saveState();
+          showToast('นำเข้าข้อมูลสำเร็จ');
+        });
+
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+          document.getElementById('reset-all-confirm').classList.remove('hidden');
+        });
+        document.getElementById('reset-all-no').addEventListener('click', () => {
+          document.getElementById('reset-all-confirm').classList.add('hidden');
+        });
+        document.getElementById('reset-all-yes').addEventListener('click', resetAllAppData);
+        document.getElementById('pin-reset-yes').addEventListener('click', resetAllAppData);
+
+        window.addEventListener('resize', () => {
+          applyZoomToSheets();
+          if (focusSheetId) {
+            sizeFocusCanvases();
+            renderFocusBg();
+            renderFocusCommitted();
+          }
+        });
+      }
+
+      /* =========================================================
+         12. GUARANTEED SAFE BOOT
+         ========================================================= */
+      loadSyncFromLS();
+      bindUIEvents();
+      updateDeskHeader();
+      updateZoomUI();
+      renderTrashBin();
+      renderSheets();
+      requestAnimationFrame(() => applyWoodTheme());
+      requestAnimationFrame(physicsLoop);
+      setTimeout(loadAsyncFromIDB, 100);
+    })();
+  </script>
+</body>
+</html>
